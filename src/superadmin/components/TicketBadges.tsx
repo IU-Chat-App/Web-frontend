@@ -27,6 +27,7 @@ const CATEGORY_LABELS: Record<TicketCategory, string> = {
   abuse: 'Abuse',
   payment: 'Payment',
   feature_request: 'Feature request',
+  general: 'General',
   other: 'Other',
 };
 
@@ -55,10 +56,13 @@ export function StatusBadge({ status }: { status: TicketStatus }) {
   return <Pill className={STATUS_STYLES[status]}>{STATUS_LABELS[status]}</Pill>;
 }
 
-export function CategoryBadge({ category }: { category: TicketCategory }) {
+export function CategoryBadge({ category }: { category: TicketCategory | string }) {
+  const label =
+    CATEGORY_LABELS[category as TicketCategory] ??
+    String(category || 'general').replace(/_/g, ' ');
   return (
     <Pill className="bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
-      {CATEGORY_LABELS[category]}
+      {label}
     </Pill>
   );
 }

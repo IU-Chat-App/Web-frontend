@@ -76,6 +76,9 @@ export const authService = {
   logout: () => api.post('/admin/auth/logout').catch(() => undefined),
 
   refresh: () => unwrap<{ token: string }>(api.post('/admin/auth/refresh')),
+
+  changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+    unwrap<Record<string, never>>(api.patch('/admin/auth/password', payload)),
 };
 
 export default authService;

@@ -163,6 +163,13 @@ export default function Admins() {
         ),
       },
       {
+        key: 'phone',
+        header: 'Phone',
+        render: (a) => (
+          <span className="text-sm text-text-light dark:text-slate-400">{a.phone || '—'}</span>
+        ),
+      },
+      {
         key: 'role',
         header: 'Role',
         render: (a) => (
@@ -214,11 +221,14 @@ export default function Admins() {
               <button
                 type="button"
                 disabled={!canManage}
-                onClick={() => setEditing(a)}
+                onClick={() => {
+                  setEditing(a);
+                  setShowForm(true);
+                }}
                 className="px-2.5 py-1 rounded-md text-xs font-medium border border-slate-300 dark:border-slate-700 text-text-dark dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"
-                title={isSelf ? "You can't edit your own role here." : 'Edit role'}
+                title={isSelf ? "You can't edit your own account here." : 'Edit sub-admin'}
               >
-                Edit role
+                Edit
               </button>
               {a.status === 'active' ? (
                 <button
@@ -343,7 +353,7 @@ export default function Admins() {
             setSearch(v);
             setPage(1);
           }}
-          placeholder="Search by name or email…"
+          placeholder="Search by name, email, or phone…"
         />
         <select
           value={role}

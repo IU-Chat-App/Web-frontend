@@ -1,10 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import dashboardService from '../services/dashboardService';
 import { getSocket, SOCKET_EVENTS } from '../utils/socket';
 import StatCard from '../components/StatCard';
 import RecentActivity from '../components/RecentActivity';
 import RecentUsersTable from '../components/RecentUsersTable';
 import RegistrationsPanel from '../components/RegistrationsPanel';
+import { useTheme } from '../hooks/useTheme';
 import { formatNumber } from '../utils/format';
 import type { ActivityItem, AppUser, DashboardOverview } from '../types';
 
@@ -12,20 +22,38 @@ const REFRESH_MS = 60_000;
 const ACTIVITY_LIMIT = 20;
 const RECENT_USERS_LIMIT = 6;
 
-/**
- * Super Admin dashboard. Pulls every metric from the live backend; if an
- * endpoint isn't implemented yet the corresponding card just stays empty
- * (the StatCard component handles `undefined` gracefully).
- *
- * Real-time updates piggy-back on the socket.io connection emitted by the
- * backend on the `admin:*` channels.
- */
+function formatDelta(pct?: number) {
+  if (pct == null || Number.isNaN(pct)) return undefined;
+  const sign = pct > 0 ? '+' : '';
+  return `${sign}${pct.toFixed(1)}% vs previous period`;
+}
+
+function trendFromPct(pct?: number): 'up' | 'down' | 'flat' {
+  if (pct == null || pct === 0) return 'flat';
+  return pct > 0 ? 'up' : 'down';
+}
+
 export default function Dashboard() {
+  const { theme } = useTheme();
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [recent, setRecent] = useState<ActivityItem[]>([]);
   const [recentUsers, setRecentUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingRecent, setLoadingRecent] = useState(true);
+
+  const growthChart = useMemo(
+    () =>
+      (overview?.growthChart ?? []).map((p) => ({
+        date: p.date,
+        value: p.count,
+      })),
+    [overview?.growthChart],
+  );
+
+  const axisColor = theme === 'dark' ? '#94A3B8' : '#64748B';
+  const gridColor = theme === 'dark' ? '#1E293B' : '#E2E8F0';
+  const tooltipBg = theme === 'dark' ? '#0F172A' : '#FFFFFF';
+  const tooltipBorder = theme === 'dark' ? '#1E293B' : '#E2E8F0';
 
   const loadAll = useCallback(async () => {
     const results = await Promise.allSettled([
@@ -70,7 +98,6 @@ export default function Dashboard() {
     };
   }, [loadAll, loadRecent]);
 
-  // Real-time updates via socket.io.
   useEffect(() => {
     const socket = getSocket();
 
@@ -92,6 +119,7 @@ export default function Dashboard() {
               usersToday: prev.usersToday + 1,
               usersThisWeek: prev.usersThisWeek + 1,
               usersThisMonth: prev.usersThisMonth + 1,
+              usersThisYear: (prev.usersThisYear ?? 0) + 1,
             }
           : prev,
       );
@@ -126,62 +154,94 @@ export default function Dashboard() {
         </span>
       </div>
 
-      {/* User-centric KPI cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         <StatCard
           label="Total Users"
           value={formatNumber(overview?.totalUsers)}
-          delta={overview?.growthRate ? `${overview.growthRate.toFixed(1)}% growth` : 'All-time'}
+          delta={overview?.growthRate != null ? `${overview.growthRate.toFixed(1)}% monthly growth` : 'All-time'}
           trend="up"
           tint="blue"
           loading={loading}
         />
         <StatCard
-          label="Today's Registrations"
+          label="Joined Today"
           value={formatNumber(overview?.usersToday)}
-          delta="Last 24h"
-          trend="up"
+          delta={formatDelta(overview?.changes?.today)}
+          trend={trendFromPct(overview?.changes?.today)}
           tint="emerald"
           loading={loading}
         />
         <StatCard
-          label="Weekly Registrations"
+          label="Joined This Week"
           value={formatNumber(overview?.usersThisWeek)}
-          delta="Last 7 days"
-          trend="up"
+          delta={formatDelta(overview?.changes?.week)}
+          trend={trendFromPct(overview?.changes?.week)}
           tint="sky"
           loading={loading}
         />
         <StatCard
-          label="Monthly Registrations"
+          label="Joined This Month"
           value={formatNumber(overview?.usersThisMonth)}
-          delta="Last 30 days"
-          trend="up"
+          delta={formatDelta(overview?.changes?.month)}
+          trend={trendFromPct(overview?.changes?.month)}
           tint="purple"
           loading={loading}
         />
         <StatCard
-          label="Active Users"
-          value={formatNumber(overview?.activeUsers)}
-          delta={`${formatNumber(overview?.onlineUsers)} online now`}
-          trend="up"
+          label="Joined This Year"
+          value={formatNumber(overview?.usersThisYear)}
+          delta={formatDelta(overview?.changes?.year)}
+          trend={trendFromPct(overview?.changes?.year)}
           tint="indigo"
           loading={loading}
         />
         <StatCard
-          label="Support Tickets"
-          value={formatNumber(overview?.totalReports ?? overview?.reportedUsers)}
-          delta={(overview?.totalReports ?? overview?.reportedUsers) ? 'Needs attention' : 'All clear'}
-          trend={(overview?.totalReports ?? overview?.reportedUsers) ? 'down' : 'flat'}
+          label="Open Tickets"
+          value={formatNumber(overview?.totalReports)}
+          delta={(overview?.totalReports ?? 0) > 0 ? 'Needs attention' : 'All clear'}
+          trend={(overview?.totalReports ?? 0) > 0 ? 'down' : 'flat'}
           tint="rose"
           loading={loading}
         />
       </div>
 
-      {/* Interactive registrations explorer + recent users */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <div className="xl:col-span-2">
+        <div className="xl:col-span-2 space-y-4">
           <RegistrationsPanel />
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-soft p-5">
+            <h3 className="font-display font-semibold text-text-dark dark:text-white mb-1">
+              User Growth (30 days)
+            </h3>
+            <p className="text-xs text-text-light dark:text-slate-400 mb-4">
+              Daily new registrations from the database
+            </p>
+            <div style={{ width: '100%', height: 220 }}>
+              <ResponsiveContainer>
+                <LineChart data={growthChart} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: axisColor }} />
+                  <YAxis tick={{ fontSize: 11, fill: axisColor }} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      background: tooltipBg,
+                      border: `1px solid ${tooltipBorder}`,
+                      borderRadius: 10,
+                      fontSize: 12,
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="value"
+                    stroke="#0084FF"
+                    strokeWidth={2}
+                    dot={false}
+                    name="New users"
+                    isAnimationActive={!loading}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
         </div>
         <RecentUsersTable users={recentUsers} loading={loading} />
       </div>

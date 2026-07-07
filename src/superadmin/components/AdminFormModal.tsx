@@ -3,34 +3,47 @@ import toast from 'react-hot-toast';
 import Modal from './Modal';
 import adminService from '../services/adminService';
 import { getApiErrorMessage } from '../utils/apiDebug';
-import type { AdminAccount, AdminRole } from '../types';
+import type { AdminAccount, AdminPermission, AdminRole } from '../types';
 
 const ROLES: { value: AdminRole; label: string; helper: string }[] = [
   { value: 'super_admin', label: 'Super admin', helper: 'Full access, can manage other admins.' },
-  { value: 'admin', label: 'Admin', helper: 'Manages users and support tickets.' },
-  { value: 'moderator', label: 'Moderator', helper: 'Read-only + ticket replies.' },
+  { value: 'admin', label: 'Sub-admin', helper: 'Manages users and support tickets with configurable permissions.' },
+  { value: 'moderator', label: 'Moderator', helper: 'Dashboard + support ticket access.' },
 ];
+
+const PERMISSION_OPTIONS: { value: AdminPermission; label: string }[] = [
+  { value: 'dashboard', label: 'Dashboard access' },
+  { value: 'analytics', label: 'Analytics' },
+  { value: 'user_management', label: 'User management' },
+  { value: 'support_tickets', label: 'Support tickets' },
+  { value: 'settings', label: 'Settings (reserved)' },
+  { value: 'admin_management', label: 'Admin management' },
+];
+
+const ROLE_DEFAULT_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
+  super_admin: PERMISSION_OPTIONS.map((p) => p.value),
+  admin: ['dashboard', 'analytics', 'user_management', 'support_tickets'],
+  moderator: ['dashboard', 'support_tickets'],
+};
+
+const STRONG_PASSWORD_RE =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_+\-=[\]{};':"\\|,.<>/?]).{8,128}$/;
 
 interface Props {
   open: boolean;
-  /** If provided we're editing; otherwise creating. */
   admin?: AdminAccount | null;
   onClose: () => void;
   onSaved: (a: AdminAccount) => void;
 }
 
-/**
- * Shared create/edit modal for admin accounts.
- * - In create mode: requires name + email + role (+ optional password).
- * - In edit mode: only the role can be changed (name/email are immutable from
- *   the UI; the backend can edit them via PUT if you ever surface fields).
- */
 export default function AdminFormModal({ open, admin, onClose, onSaved }: Props) {
   const isEdit = !!admin;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [role, setRole] = useState<AdminRole>('admin');
   const [password, setPassword] = useState('');
+  const [permissions, setPermissions] = useState<AdminPermission[]>(ROLE_DEFAULT_PERMISSIONS.admin);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
@@ -38,56 +51,74 @@ export default function AdminFormModal({ open, admin, onClose, onSaved }: Props)
     if (admin) {
       setName(admin.name);
       setEmail(admin.email);
+      setPhone(admin.phone || '');
       setRole(admin.role);
+      setPermissions(admin.permissions?.length ? admin.permissions : ROLE_DEFAULT_PERMISSIONS[admin.role]);
       setPassword('');
     } else {
       setName('');
       setEmail('');
+      setPhone('');
       setRole('admin');
+      setPermissions(ROLE_DEFAULT_PERMISSIONS.admin);
       setPassword('');
     }
   }, [open, admin]);
 
+  function togglePermission(perm: AdminPermission) {
+    setPermissions((prev) =>
+      prev.includes(perm) ? prev.filter((p) => p !== perm) : [...prev, perm],
+    );
+  }
+
+  function onRoleChange(next: AdminRole) {
+    setRole(next);
+    if (!isEdit) {
+      setPermissions(ROLE_DEFAULT_PERMISSIONS[next]);
+    }
+  }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!isEdit && (!name.trim() || !email.trim())) {
-      toast.error('Name and email are required');
+    if (!isEdit && (!name.trim() || !email.trim() || !phone.trim())) {
+      toast.error('Name, email, and phone are required');
       return;
     }
-    setSending(true);
-    const createPayload = {
-      name: name.trim(),
-      email: email.trim(),
-      role,
-      password: password.trim() || undefined,
-    };
-
-    if (!isEdit && import.meta.env.DEV) {
-      // eslint-disable-next-line no-console
-      console.log('[AdminFormModal] Submitting Add admin', createPayload);
+    if (!isEdit && !STRONG_PASSWORD_RE.test(password)) {
+      toast.error('Password must be 8+ chars with upper, lower, number, and special character');
+      return;
+    }
+    if (role !== 'super_admin' && permissions.length === 0) {
+      toast.error('Select at least one permission');
+      return;
     }
 
+    setSending(true);
     try {
       if (isEdit && admin) {
-        const updated = await adminService.update(admin.id, { role });
+        const updated = await adminService.update(admin.id, {
+          name: name.trim(),
+          phone: phone.trim(),
+          role,
+          permissions: role === 'super_admin' ? undefined : permissions,
+          password: password.trim() || undefined,
+        });
         toast.success(`${admin.name} updated`);
         onSaved(updated);
       } else {
-        const created = await adminService.create(createPayload);
-        toast.success(
-          password.trim()
-            ? `${created.name} added with the password you set.`
-            : `${created.name} invited — they'll receive an email link.`,
-        );
+        const created = await adminService.create({
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          role,
+          password,
+          permissions: role === 'super_admin' ? undefined : permissions,
+        });
+        toast.success(`${created.name} added successfully`);
         onSaved(created);
       }
     } catch (err) {
-      const message = getApiErrorMessage(err);
-      toast.error(message);
-      if (import.meta.env.DEV) {
-        // eslint-disable-next-line no-console
-        console.error('[AdminFormModal] Add/Edit admin failed:', err);
-      }
+      toast.error(getApiErrorMessage(err));
     } finally {
       setSending(false);
     }
@@ -97,64 +128,91 @@ export default function AdminFormModal({ open, admin, onClose, onSaved }: Props)
     <Modal
       open={open}
       onClose={onClose}
-      title={isEdit ? `Edit ${admin?.name}` : 'Add admin'}
+      title={isEdit ? `Edit ${admin?.name}` : 'Add sub-admin'}
       description={
         isEdit
-          ? 'Change the role for this teammate. Other fields are immutable from the UI.'
-          : 'Invite a teammate to the Super Admin Portal.'
+          ? 'Update sub-admin details, permissions, or password.'
+          : 'Create a sub-admin account with role-based permissions.'
       }
       size="md"
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={sending}
+            className="px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 dark:border-slate-700 text-text-dark dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="admin-form"
+            disabled={sending}
+            className="px-4 py-2 rounded-lg bg-gradient-to-r from-primary-blue to-purple text-white text-sm font-semibold shadow-glow hover:shadow-glow-lg disabled:opacity-60"
+          >
+            {sending ? 'Saving…' : isEdit ? 'Save changes' : 'Create sub-admin'}
+          </button>
+        </>
+      }
     >
-      <form onSubmit={submit} className="space-y-4">
+      <form id="admin-form" onSubmit={submit} className="space-y-4">
+        <div className="max-h-[70vh] overflow-y-auto pr-1 -mr-1 space-y-4">
+        <div>
+          <label htmlFor="adm-name" className="block text-sm font-medium text-text-dark dark:text-white mb-1.5">
+            Full name
+          </label>
+          <input
+            id="adm-name"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Jane Doe"
+            required
+            className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-text-dark dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-blue/30 focus:border-primary-blue"
+          />
+        </div>
+
         {!isEdit && (
-          <>
-            <div>
-              <label
-                htmlFor="adm-name"
-                className="block text-sm font-medium text-text-dark dark:text-white mb-1.5"
-              >
-                Name
-              </label>
-              <input
-                id="adm-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Jane Doe"
-                required
-                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-text-dark dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-blue/30 focus:border-primary-blue"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="adm-email"
-                className="block text-sm font-medium text-text-dark dark:text-white mb-1.5"
-              >
-                Email
-              </label>
-              <input
-                id="adm-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="jane@iuindia.com"
-                required
-                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-text-dark dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-blue/30 focus:border-primary-blue"
-              />
-            </div>
-          </>
+          <div>
+            <label htmlFor="adm-email" className="block text-sm font-medium text-text-dark dark:text-white mb-1.5">
+              Email address
+            </label>
+            <input
+              id="adm-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="jane@example.com"
+              required
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-text-dark dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-blue/30 focus:border-primary-blue"
+            />
+          </div>
         )}
 
         <div>
-          <span className="block text-sm font-medium text-text-dark dark:text-white mb-2">
-            Role
-          </span>
+          <label htmlFor="adm-phone" className="block text-sm font-medium text-text-dark dark:text-white mb-1.5">
+            Phone number
+          </label>
+          <input
+            id="adm-phone"
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+91 98765 43210"
+            required={!isEdit}
+            className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-text-dark dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-blue/30 focus:border-primary-blue"
+          />
+        </div>
+
+        <div>
+          <span className="block text-sm font-medium text-text-dark dark:text-white mb-2">Role</span>
           <div className="grid grid-cols-1 gap-2">
             {ROLES.map((r) => (
               <button
                 key={r.value}
                 type="button"
-                onClick={() => setRole(r.value)}
+                onClick={() => onRoleChange(r.value)}
                 className={`text-left p-3 rounded-xl border transition ${
                   role === r.value
                     ? 'border-primary-blue bg-blue-50 dark:bg-blue-500/10 ring-2 ring-primary-blue/20'
@@ -168,44 +226,45 @@ export default function AdminFormModal({ open, admin, onClose, onSaved }: Props)
           </div>
         </div>
 
-        {!isEdit && (
+        {role !== 'super_admin' && (
           <div>
-            <label
-              htmlFor="adm-password"
-              className="block text-sm font-medium text-text-dark dark:text-white mb-1.5"
-            >
-              Temporary password <span className="text-text-light dark:text-slate-400 font-normal">(optional)</span>
-            </label>
-            <input
-              id="adm-password"
-              type="text"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Leave empty to email an invite link"
-              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-text-dark dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-blue/30 focus:border-primary-blue"
-            />
-            <p className="text-xs text-text-light dark:text-slate-500 mt-1">
-              If left blank, the backend should email an invite link instead.
-            </p>
+            <span className="block text-sm font-medium text-text-dark dark:text-white mb-2">
+              Permissions
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {PERMISSION_OPTIONS.map((p) => (
+                <label
+                  key={p.value}
+                  className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <input
+                    type="checkbox"
+                    checked={permissions.includes(p.value)}
+                    onChange={() => togglePermission(p.value)}
+                    className="rounded border-slate-300 text-primary-blue focus:ring-primary-blue/30"
+                  />
+                  <span className="text-sm text-text-dark dark:text-slate-200">{p.label}</span>
+                </label>
+              ))}
+            </div>
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={sending}
-            className="px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 dark:border-slate-700 text-text-dark dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={sending}
-            className="px-4 py-2 rounded-lg bg-gradient-to-r from-primary-blue to-purple text-white text-sm font-semibold shadow-glow hover:shadow-glow-lg disabled:opacity-60"
-          >
-            {sending ? 'Saving…' : isEdit ? 'Save changes' : 'Add admin'}
-          </button>
+        <div>
+          <label htmlFor="adm-password" className="block text-sm font-medium text-text-dark dark:text-white mb-1.5">
+            {isEdit ? 'New password' : 'Password'}{' '}
+            {isEdit && <span className="text-text-light dark:text-slate-400 font-normal">(optional)</span>}
+          </label>
+          <input
+            id="adm-password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={isEdit ? 'Leave blank to keep current password' : 'Min 8 chars, mixed case + number + symbol'}
+            required={!isEdit}
+            className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-text-dark dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-blue/30 focus:border-primary-blue"
+          />
+        </div>
         </div>
       </form>
     </Modal>

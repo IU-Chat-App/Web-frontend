@@ -81,8 +81,8 @@ export default function Users() {
         registeredFrom: registeredFrom || undefined,
         registeredTo: registeredTo || undefined,
       });
-      setData(res.data);
-      setTotal(res.total);
+      setData(res.data ?? []);
+      setTotal(res.total ?? 0);
     } finally {
       setLoading(false);
     }
@@ -98,7 +98,7 @@ export default function Users() {
     function onPresence(payload: { userId?: string; isOnline?: boolean }) {
       if (!payload.userId) return;
       setData((prev) =>
-        prev.map((u) =>
+        (prev ?? []).map((u) =>
           u.id === payload.userId
             ? {
                 ...u,

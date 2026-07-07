@@ -11,6 +11,7 @@ interface AuthContextValue {
   initializing: boolean;
   login: (payload: LoginRequest) => Promise<void>;
   logout: () => Promise<void>;
+  refreshMe: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -58,6 +59,17 @@ export function AuthProvider({ children }: Props) {
     };
   }, []);
 
+  const refreshMe = useCallback(async () => {
+    if (!tokenStorage.get()) return;
+    try {
+      const me = await authService.me();
+      setAdmin(me);
+      localStorage.setItem(ADMIN_KEY, JSON.stringify(me));
+    } catch {
+      // ignore - do not force logout on a background refresh
+    }
+  }, []);
+
   const login = useCallback(async (payload: LoginRequest) => {
     setLoading(true);
     try {
@@ -85,8 +97,8 @@ export function AuthProvider({ children }: Props) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ admin, token, loading, initializing, login, logout }),
-    [admin, token, loading, initializing, login, logout],
+    () => ({ admin, token, loading, initializing, login, logout, refreshMe }),
+    [admin, token, loading, initializing, login, logout, refreshMe],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

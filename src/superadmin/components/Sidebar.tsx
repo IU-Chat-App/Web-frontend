@@ -1,9 +1,12 @@
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import type { AdminPermission } from '../types';
 
 interface NavItem {
   to: string;
   label: string;
   icon: JSX.Element;
+  required?: AdminPermission;
 }
 
 const iconClass = 'w-5 h-5';
@@ -14,12 +17,13 @@ const iconClass = 'w-5 h-5';
  *   Users     → /admin/users
  *   Admins    → /admin/admins         (manage admin teammates — super-admin only)
  *   Support   → /admin/reports        (support ticket center)
- *   Settings  → /admin/settings
+ *   Profile   → /admin/settings
  */
 const navItems: NavItem[] = [
   {
     to: '/admin/dashboard',
     label: 'Dashboard',
+    required: 'dashboard',
     icon: (
       <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l9-9 9 9M5 10v10h4v-6h6v6h4V10" />
@@ -29,6 +33,7 @@ const navItems: NavItem[] = [
   {
     to: '/admin/users',
     label: 'Users',
+    required: 'user_management',
     icon: (
       <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H2v-2a4 4 0 013-3.87m4-3a4 4 0 110-8 4 4 0 010 8zm6-4a3 3 0 110-6 3 3 0 010 6z" />
@@ -38,6 +43,7 @@ const navItems: NavItem[] = [
   {
     to: '/admin/admins',
     label: 'Admins',
+    required: 'admin_management',
     icon: (
       <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 11a4 4 0 100-8 4 4 0 000 8z" />
@@ -49,6 +55,7 @@ const navItems: NavItem[] = [
   {
     to: '/admin/reports',
     label: 'Support',
+    required: 'support_tickets',
     icon: (
       <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 5.636A9 9 0 105.636 18.364 9 9 0 0018.364 5.636zM9 9h6v6H9z" />
@@ -57,7 +64,8 @@ const navItems: NavItem[] = [
   },
   {
     to: '/admin/settings',
-    label: 'Settings',
+    label: 'Profile',
+    required: 'settings',
     icon: (
       <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6z" />
@@ -73,6 +81,22 @@ interface Props {
 }
 
 export default function Sidebar({ open, onClose }: Props) {
+  const { admin } = useAuth();
+  const effectivePermissions =
+    admin?.role === 'super_admin' ? null : new Set(admin?.permissions ?? []);
+
+  function isAllowed(item: NavItem): boolean {
+    if (!item.required) return true;
+    if (admin?.role === 'super_admin') return true;
+    return !!effectivePermissions?.has(item.required);
+  }
+
+  const visibleItems = navItems.filter((item) => {
+    // Backend already blocks /admin/admins to super-admins only.
+    if (item.to === '/admin/admins' && admin?.role !== 'super_admin') return false;
+    return isAllowed(item);
+  });
+
   return (
     <>
       {open && (
@@ -101,7 +125,7 @@ export default function Sidebar({ open, onClose }: Props) {
         </div>
 
         <nav className="px-3 py-4 space-y-1">
-          {navItems.map((item) => (
+          {visibleItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

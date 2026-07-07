@@ -61,6 +61,9 @@ export default function Reports() {
       });
       setData(res.data);
       setTotal(res.total);
+    } catch {
+      setData([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }

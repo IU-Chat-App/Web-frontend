@@ -25,6 +25,7 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
   const [detail, setDetail] = useState<SupportTicketDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState('');
+  const [internalNote, setInternalNote] = useState('');
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -32,6 +33,7 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
     if (!ticket) {
       setDetail(null);
       setReply('');
+      setInternalNote('');
       return;
     }
     let cancelled = false;
@@ -85,34 +87,37 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
     await changeStatus('resolved');
   }
 
-  async function submitReply(e: FormEvent<HTMLFormElement>) {
+  async function submitReply(e: FormEvent<HTMLFormElement>, isInternal = false) {
     e.preventDefault();
     if (!detail) return;
-    const trimmed = reply.trim();
+    const trimmed = isInternal ? internalNote.trim() : reply.trim();
     if (!trimmed) {
-      toast.error('Reply cannot be empty');
+      toast.error(isInternal ? 'Internal note cannot be empty' : 'Reply cannot be empty');
       return;
     }
     setSending(true);
     try {
-      const newReply: TicketReply = await reportService.replyTicket(detail.id, trimmed);
+      const newReply: TicketReply = await reportService.replyTicket(detail.id, trimmed, isInternal);
       setDetail({
         ...detail,
         replies: [...detail.replies, newReply],
-        repliesCount: detail.repliesCount + 1,
+        repliesCount: isInternal ? detail.repliesCount : detail.repliesCount + 1,
         updatedAt: newReply.createdAt,
-        status: detail.status === 'open' ? 'in_progress' : detail.status,
+        status: !isInternal && detail.status === 'open' ? 'in_progress' : detail.status,
       });
-      onUpdated?.({
-        ...detail,
-        repliesCount: detail.repliesCount + 1,
-        updatedAt: newReply.createdAt,
-        status: detail.status === 'open' ? 'in_progress' : detail.status,
-      });
-      setReply('');
-      toast.success('Reply sent');
+      if (!isInternal) {
+        onUpdated?.({
+          ...detail,
+          repliesCount: detail.repliesCount + 1,
+          updatedAt: newReply.createdAt,
+          status: detail.status === 'open' ? 'in_progress' : detail.status,
+        });
+      }
+      if (isInternal) setInternalNote('');
+      else setReply('');
+      toast.success(isInternal ? 'Internal note saved' : 'Reply sent');
     } catch (e) {
-      toast.error((e as { message?: string }).message ?? 'Failed to send reply');
+      toast.error((e as { message?: string }).message ?? 'Failed to send');
     } finally {
       setSending(false);
     }
@@ -137,7 +142,6 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
         </div>
       ) : (
         <div className="space-y-5">
-          {/* Meta + actions */}
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={detail.status} />
             <PriorityBadge priority={detail.priority} />
@@ -149,9 +153,7 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-2">
-              <label className="text-xs font-medium text-text-light dark:text-slate-400">
-                Status
-              </label>
+              <label className="text-xs font-medium text-text-light dark:text-slate-400">Status</label>
               <select
                 value={detail.status}
                 disabled={busy}
@@ -166,9 +168,7 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
               </select>
             </div>
             <div className="inline-flex items-center gap-2">
-              <label className="text-xs font-medium text-text-light dark:text-slate-400">
-                Priority
-              </label>
+              <label className="text-xs font-medium text-text-light dark:text-slate-400">Priority</label>
               <select
                 value={detail.priority}
                 disabled={busy}
@@ -192,7 +192,6 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
             </button>
           </div>
 
-          {/* User info */}
           <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-blue to-purple text-white flex items-center justify-center text-xs font-bold">
               {initials(detail.user.name)}
@@ -215,18 +214,29 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
             )}
           </div>
 
-          {/* Conversation */}
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800 text-sm text-text-dark dark:text-slate-200 whitespace-pre-wrap">
+            {detail.description}
+          </div>
+
           <div className="space-y-3 max-h-[40vh] overflow-y-auto pr-1">
+            {detail.replies.length === 0 && (
+              <p className="text-sm text-text-light dark:text-slate-400 text-center py-4">
+                No replies yet.
+              </p>
+            )}
             {detail.replies.map((r) => {
               const isAdmin = r.author.role === 'admin';
+              const isInternal = r.isInternalNote;
               return (
                 <div
                   key={r.id}
-                  className={`flex items-start gap-3 ${isAdmin ? 'flex-row-reverse text-right' : ''}`}
+                  className={`flex items-start gap-3 ${isAdmin && !isInternal ? 'flex-row-reverse text-right' : ''}`}
                 >
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white ${
-                      isAdmin
+                      isInternal
+                        ? 'bg-amber-500'
+                        : isAdmin
                         ? 'bg-gradient-to-br from-emerald-500 to-emerald-700'
                         : 'bg-gradient-to-br from-primary-blue to-purple'
                     }`}
@@ -235,14 +245,17 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
                   </div>
                   <div
                     className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${
-                      isAdmin
+                      isInternal
+                        ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-100 border border-amber-200 dark:border-amber-500/30'
+                        : isAdmin
                         ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-100 border border-emerald-200 dark:border-emerald-500/30'
                         : 'bg-slate-100 dark:bg-slate-800 text-text-dark dark:text-slate-100 border border-slate-200 dark:border-slate-700'
                     }`}
                   >
                     <p className="font-semibold text-xs mb-0.5">
                       {r.author.name}
-                      {isAdmin && <span className="ml-2 font-normal opacity-70">Admin</span>}
+                      {isInternal && <span className="ml-2 font-normal opacity-70">Internal note</span>}
+                      {isAdmin && !isInternal && <span className="ml-2 font-normal opacity-70">Admin</span>}
                     </p>
                     <p className="whitespace-pre-wrap">{r.body}</p>
                     <p className="text-[10px] mt-1 opacity-70">{timeAgo(r.createdAt)}</p>
@@ -252,38 +265,57 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
             })}
           </div>
 
-          {/* Reply composer */}
           {detail.status !== 'closed' && (
-            <form
-              onSubmit={submitReply}
-              className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2"
-            >
-              <label
-                htmlFor="ticket-reply"
-                className="block text-sm font-medium text-text-dark dark:text-white"
-              >
-                Reply
-              </label>
-              <textarea
-                id="ticket-reply"
-                value={reply}
-                onChange={(e) => setReply(e.target.value)}
-                rows={3}
-                placeholder="Type your reply…"
-                maxLength={2000}
-                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-text-dark dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-blue/30 focus:border-primary-blue resize-none"
-              />
-              <div className="flex items-center justify-between">
-                <p className="text-xs text-text-light dark:text-slate-500">{reply.length}/2000</p>
-                <button
-                  type="submit"
-                  disabled={sending || !reply.trim()}
-                  className="px-4 py-2 rounded-lg bg-gradient-to-r from-primary-blue to-purple text-white text-sm font-semibold shadow-glow hover:shadow-glow-lg disabled:opacity-50"
-                >
-                  {sending ? 'Sending…' : 'Send reply'}
-                </button>
-              </div>
-            </form>
+            <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-4">
+              <form onSubmit={(e) => submitReply(e, false)} className="space-y-2">
+                <label htmlFor="ticket-reply" className="block text-sm font-medium text-text-dark dark:text-white">
+                  Reply to user
+                </label>
+                <textarea
+                  id="ticket-reply"
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  rows={3}
+                  placeholder="Type your reply…"
+                  maxLength={2000}
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-text-dark dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-blue/30 focus:border-primary-blue resize-none"
+                />
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-text-light dark:text-slate-500">{reply.length}/2000</p>
+                  <button
+                    type="submit"
+                    disabled={sending || !reply.trim()}
+                    className="px-4 py-2 rounded-lg bg-gradient-to-r from-primary-blue to-purple text-white text-sm font-semibold shadow-glow hover:shadow-glow-lg disabled:opacity-50"
+                  >
+                    {sending ? 'Sending…' : 'Send reply'}
+                  </button>
+                </div>
+              </form>
+
+              <form onSubmit={(e) => submitReply(e, true)} className="space-y-2">
+                <label htmlFor="ticket-note" className="block text-sm font-medium text-text-dark dark:text-white">
+                  Internal admin note
+                </label>
+                <textarea
+                  id="ticket-note"
+                  value={internalNote}
+                  onChange={(e) => setInternalNote(e.target.value)}
+                  rows={2}
+                  placeholder="Visible to admins only…"
+                  maxLength={2000}
+                  className="w-full px-3 py-2 border border-amber-300 dark:border-amber-500/40 rounded-lg bg-amber-50/50 dark:bg-amber-500/5 text-text-dark dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30 focus:border-amber-400 resize-none"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={sending || !internalNote.trim()}
+                    className="px-4 py-2 rounded-lg border border-amber-400 text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/10 text-sm font-semibold hover:bg-amber-100 dark:hover:bg-amber-500/20 disabled:opacity-50"
+                  >
+                    {sending ? 'Saving…' : 'Add internal note'}
+                  </button>
+                </div>
+              </form>
+            </div>
           )}
         </div>
       )}

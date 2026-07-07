@@ -16,49 +16,25 @@ export interface ListTicketsParams {
   priority?: '' | TicketPriority;
 }
 
-/**
- * Support ticket service. Powers /admin/reports (the Support Center).
- *
- * Backend endpoints (every call goes to your real API — no client-side
- * mocking is applied):
- *
- *   GET  /admin/reports/tickets?page=&pageSize=&status=&priority=&search=
- *        → Paginated<SupportTicket>
- *
- *   GET  /admin/reports/tickets/:id
- *        → SupportTicketDetail (ticket + replies[])
- *
- *   POST /admin/reports/tickets/:id/replies
- *        body: { body: string }
- *        → TicketReply (the newly-created reply)
- *
- *   PUT  /admin/reports/tickets/:id/status
- *        body: { status: 'open' | 'in_progress' | 'resolved' | 'closed' }
- *        → SupportTicket
- *
- *   PUT  /admin/reports/tickets/:id/priority
- *        body: { priority: 'low' | 'medium' | 'high' | 'urgent' }
- *        → SupportTicket
- *
- * Tickets are created by end-users from the IU Chat mobile/web app via
- * `POST /users/support/tickets` (or whatever public route your backend
- * exposes). They land in this admin queue automatically.
- */
+const BASE = '/admin/tickets';
+
 export const reportService = {
   listTickets: (params: ListTicketsParams = {}) =>
-    unwrap<Paginated<SupportTicket>>(api.get('/admin/reports/tickets', { params })),
+    unwrap<Paginated<SupportTicket>>(api.get(BASE, { params })),
 
   getTicket: (id: string) =>
-    unwrap<SupportTicketDetail>(api.get(`/admin/reports/tickets/${id}`)),
+    unwrap<SupportTicketDetail>(api.get(`${BASE}/${id}`)),
 
-  replyTicket: (id: string, body: string) =>
-    unwrap<TicketReply>(api.post(`/admin/reports/tickets/${id}/replies`, { body })),
+  replyTicket: (id: string, body: string, isInternalNote = false) =>
+    unwrap<TicketReply>(
+      api.post(`${BASE}/${id}/reply`, { message: body, isInternalNote }),
+    ),
 
   setTicketStatus: (id: string, status: TicketStatus) =>
-    unwrap<SupportTicket>(api.put(`/admin/reports/tickets/${id}/status`, { status })),
+    unwrap<SupportTicket>(api.patch(`${BASE}/${id}/status`, { status })),
 
   setTicketPriority: (id: string, priority: TicketPriority) =>
-    unwrap<SupportTicket>(api.put(`/admin/reports/tickets/${id}/priority`, { priority })),
+    unwrap<SupportTicket>(api.patch(`${BASE}/${id}/priority`, { priority })),
 };
 
 export default reportService;

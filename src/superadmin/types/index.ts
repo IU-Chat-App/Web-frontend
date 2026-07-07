@@ -6,11 +6,21 @@
 export type AdminRole = 'super_admin' | 'admin' | 'moderator';
 export type AdminStatus = 'active' | 'suspended';
 
+export type AdminPermission =
+  | 'dashboard'
+  | 'user_management'
+  | 'support_tickets'
+  | 'analytics'
+  | 'settings'
+  | 'admin_management';
+
 export interface AdminUser {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   role: AdminRole;
+  permissions?: AdminPermission[];
   avatar?: string;
   createdAt?: string;
 }
@@ -28,22 +38,27 @@ export interface LoginResponse {
 // ---------------- Admin accounts (managed by super admin) ----------------
 export interface AdminAccount extends AdminUser {
   status: AdminStatus;
+  phone?: string;
+  permissions?: AdminPermission[];
   lastLoginAt?: string;
-  /** Optional invite link if backend supports invite-by-email. */
   inviteUrl?: string;
 }
 
 export interface CreateAdminPayload {
   name: string;
   email: string;
+  phone: string;
   role: AdminRole;
-  /** If omitted, backend should send an invite link to the email. */
-  password?: string;
+  password: string;
+  permissions?: AdminPermission[];
 }
 
 export interface UpdateAdminPayload {
   name?: string;
+  phone?: string;
   role?: AdminRole;
+  password?: string;
+  permissions?: AdminPermission[];
 }
 
 // ---------------- Users ----------------
@@ -77,6 +92,7 @@ export type TicketCategory =
   | 'abuse'
   | 'payment'
   | 'feature_request'
+  | 'general'
   | 'other';
 
 export interface TicketAuthor {
@@ -92,6 +108,7 @@ export interface TicketReply {
   author: TicketAuthor;
   body: string;
   createdAt: string;
+  isInternalNote?: boolean;
   attachments?: { url: string; name: string }[];
 }
 
@@ -123,10 +140,18 @@ export interface DashboardOverview {
   usersToday: number;
   usersThisWeek: number;
   usersThisMonth: number;
+  usersThisYear: number;
   totalReports: number;
   reportedUsers: number;
   blockedUsers: number;
   growthRate?: number;
+  changes?: {
+    today: number;
+    week: number;
+    month: number;
+    year: number;
+  };
+  growthChart?: { date: string; count: number }[];
 }
 
 export interface TimeSeriesPoint {

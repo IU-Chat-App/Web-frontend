@@ -25,6 +25,7 @@ export default function DataTable<T>({
   rowKey,
   onRowClick,
 }: Props<T>) {
+  const rows = data ?? [];
   return (
     <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-soft">
       <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
@@ -60,7 +61,7 @@ export default function DataTable<T>({
               ))}
             </>
           )}
-          {!loading && data.length === 0 && (
+          {!loading && rows.length === 0 && (
             <tr>
               <td
                 colSpan={columns.length}
@@ -71,7 +72,7 @@ export default function DataTable<T>({
             </tr>
           )}
           {!loading &&
-            data.map((row) => (
+            rows.map((row) => (
               <tr
                 key={rowKey(row)}
                 onClick={() => onRowClick?.(row)}

@@ -4,12 +4,16 @@ import { tokenStorage } from '../services/api';
 export const SOCKET_URL =
   (import.meta.env.VITE_SOCKET_URL as string | undefined) ?? 'https://api.iuindia.com';
 
+const ADMIN_NAMESPACE = '/admin';
+
 let socket: Socket | null = null;
 
 export function getSocket(): Socket {
   if (socket) return socket;
 
-  socket = io(SOCKET_URL, {
+  const base = SOCKET_URL.replace(/\/$/, '');
+
+  socket = io(`${base}${ADMIN_NAMESPACE}`, {
     transports: ['websocket', 'polling'],
     autoConnect: true,
     reconnection: true,

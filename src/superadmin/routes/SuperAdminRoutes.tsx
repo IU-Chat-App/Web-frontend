@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import ProtectedRoute from '../components/ProtectedRoute';
+import ErrorBoundary from '../components/ErrorBoundary';
 import SuperAdminLayout from '../layouts/SuperAdminLayout';
 import { NotificationProvider } from '../context/NotificationContext';
 import Login from '../pages/Login';
@@ -33,14 +34,16 @@ export default function SuperAdminRoutes() {
       <Route
         element={
           <ProtectedRoute>
-            <NotificationProvider>
-              <SuperAdminLayout />
-            </NotificationProvider>
+            <ErrorBoundary title="Admin portal error">
+              <NotificationProvider>
+                <SuperAdminLayout />
+              </NotificationProvider>
+            </ErrorBoundary>
           </ProtectedRoute>
         }
       >
         <Route index element={<Navigate to="dashboard" replace />} />
-        <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard" element={<ErrorBoundary title="Dashboard error"><Dashboard /></ErrorBoundary>} />
         <Route path="users" element={<Users />} />
         <Route path="admins" element={<Admins />} />
         <Route path="reports" element={<Reports />} />

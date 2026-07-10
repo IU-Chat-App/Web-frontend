@@ -1,24 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Users, UserPlus, Calendar, CalendarDays, Zap, Ticket } from 'lucide-react';
 import dashboardService from '../services/dashboardService';
 import { getSocket, SOCKET_EVENTS } from '../utils/socket';
+import { normalizeDashboardOverview, type BackendDashboardStats } from '../utils/normalizeApi';
+import ErrorBoundary from '../components/ErrorBoundary';
+import DashboardHeader from '../components/DashboardHeader';
+import QuickActionsPanel from '../components/QuickActionsPanel';
+import SystemOverview from '../components/SystemOverview';
 import StatCard from '../components/StatCard';
 import RecentActivity from '../components/RecentActivity';
 import RecentUsersTable from '../components/RecentUsersTable';
 import RegistrationsPanel from '../components/RegistrationsPanel';
-import { formatNumber } from '../utils/format';
 import type { ActivityItem, AppUser, DashboardOverview } from '../types';
 
 const REFRESH_MS = 60_000;
 const ACTIVITY_LIMIT = 20;
 const RECENT_USERS_LIMIT = 6;
 
+const iconSize = 'w-5 h-5';
+
 /**
- * Super Admin dashboard. Pulls every metric from the live backend; if an
- * endpoint isn't implemented yet the corresponding card just stays empty
- * (the StatCard component handles `undefined` gracefully).
- *
- * Real-time updates piggy-back on the socket.io connection emitted by the
- * backend on the `admin:*` channels.
+ * Super Admin dashboard — live metrics, registrations explorer, and activity feed.
  */
 export default function Dashboard() {
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
@@ -26,14 +28,38 @@ export default function Dashboard() {
   const [recentUsers, setRecentUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingRecent, setLoadingRecent] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [responseTimeMs, setResponseTimeMs] = useState<number | undefined>();
 
   const loadAll = useCallback(async () => {
+    const start = performance.now();
     const results = await Promise.allSettled([
       dashboardService.overview(),
       dashboardService.recentUsers(RECENT_USERS_LIMIT),
     ]);
-    if (results[0].status === 'fulfilled') setOverview(results[0].value);
-    if (results[1].status === 'fulfilled') setRecentUsers(results[1].value);
+    setResponseTimeMs(Math.round(performance.now() - start));
+
+    let hadSuccess = false;
+    if (results[0].status === 'fulfilled') {
+      setOverview(results[0].value);
+      hadSuccess = true;
+    }
+    if (results[1].status === 'fulfilled') {
+      setRecentUsers(results[1].value);
+      hadSuccess = true;
+    }
+
+    if (!hadSuccess) {
+      const reason = results.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
+      setError(
+        (reason?.reason as { message?: string })?.message ??
+          'Unable to load dashboard metrics. Check your connection and try again.',
+      );
+    } else {
+      setError(null);
+      setLastUpdated(new Date());
+    }
   }, []);
 
   const loadRecent = useCallback(async () => {
@@ -43,6 +69,17 @@ export default function Dashboard() {
       setRecent([]);
     }
   }, []);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setLoadingRecent(true);
+    try {
+      await Promise.all([loadAll(), loadRecent()]);
+    } finally {
+      setLoading(false);
+      setLoadingRecent(false);
+    }
+  }, [loadAll, loadRecent]);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,27 +100,34 @@ export default function Dashboard() {
       }
     })();
 
-    const t = setInterval(() => loadAll(), REFRESH_MS);
+    const t = setInterval(() => {
+      loadAll().catch(() => undefined);
+    }, REFRESH_MS);
+
     return () => {
       cancelled = true;
       clearInterval(t);
     };
   }, [loadAll, loadRecent]);
 
-  // Real-time updates via socket.io.
   useEffect(() => {
     const socket = getSocket();
 
-    function onStats(payload: Partial<DashboardOverview>) {
-      setOverview((prev) => (prev ? { ...prev, ...payload } : (payload as DashboardOverview)));
+    function onStats(payload: BackendDashboardStats) {
+      setOverview((prev) => normalizeDashboardOverview({ ...prev, ...payload }));
+      setLastUpdated(new Date());
+      setError(null);
     }
-    function onPresence(payload: { onlineUsers: number }) {
-      setOverview((prev) => (prev ? { ...prev, onlineUsers: payload.onlineUsers } : prev));
+    function onPresence(payload: { onlineUsers?: number }) {
+      if (typeof payload.onlineUsers !== 'number') return;
+      setOverview((prev) =>
+        prev ? { ...prev, onlineUsers: payload.onlineUsers as number } : prev,
+      );
     }
     function onActivity(item: ActivityItem) {
       setRecent((prev) => [item, ...prev].slice(0, ACTIVITY_LIMIT));
     }
-    function onRegistration() {
+    function onRegistration(payload: { name?: string }) {
       setOverview((prev) =>
         prev
           ? {
@@ -95,6 +139,16 @@ export default function Dashboard() {
             }
           : prev,
       );
+      setRecent((prev) => [
+        {
+          id: `live_${Date.now()}`,
+          type: 'user_registered' as const,
+          message: 'joined IU Chat',
+          userName: payload.name,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ].slice(0, ACTIVITY_LIMIT));
     }
 
     socket.on(SOCKET_EVENTS.STATS, onStats);
@@ -110,83 +164,77 @@ export default function Dashboard() {
     };
   }, []);
 
+  const growthLabel =
+    typeof overview?.growthRate === 'number' && Number.isFinite(overview.growthRate)
+      ? `${overview.growthRate.toFixed(1)}% growth`
+      : 'All-time';
+
+  const ticketCount = overview?.totalReports ?? overview?.reportedUsers ?? 0;
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-end justify-between flex-wrap gap-3">
-        <div>
-          <h2 className="font-display text-2xl font-bold text-text-dark dark:text-white">
-            Dashboard
-          </h2>
-          <p className="text-sm text-text-light dark:text-slate-400 mt-1">
-            Real-time overview of your IU Chat platform.
-          </p>
-        </div>
-        <span className="text-xs text-text-light dark:text-slate-500">
-          Auto-refresh every 60s
-        </span>
-      </div>
+    <div className="space-y-6 admin-dashboard">
+      <DashboardHeader onRefresh={refresh} refreshing={loading} lastUpdated={lastUpdated} />
 
-      {/* User-centric KPI cards */}
+      {error && !loading && (
+        <div
+          role="alert"
+          className="rounded-card border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3 animate-fade-in"
+        >
+          <p className="text-sm text-amber-900 dark:text-amber-200">{error}</p>
+          <button type="button" onClick={refresh} className="btn-danger text-xs !py-2">
+            Retry
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-        <StatCard
-          label="Total Users"
-          value={formatNumber(overview?.totalUsers)}
-          delta={overview?.growthRate ? `${overview.growthRate.toFixed(1)}% growth` : 'All-time'}
-          trend="up"
-          tint="blue"
-          loading={loading}
-        />
-        <StatCard
-          label="Today's Registrations"
-          value={formatNumber(overview?.usersToday)}
-          delta="Last 24h"
-          trend="up"
-          tint="emerald"
-          loading={loading}
-        />
-        <StatCard
-          label="Weekly Registrations"
-          value={formatNumber(overview?.usersThisWeek)}
-          delta="Last 7 days"
-          trend="up"
-          tint="sky"
-          loading={loading}
-        />
-        <StatCard
-          label="Monthly Registrations"
-          value={formatNumber(overview?.usersThisMonth)}
-          delta="Last 30 days"
-          trend="up"
-          tint="purple"
-          loading={loading}
-        />
-        <StatCard
-          label="Active Users"
-          value={formatNumber(overview?.activeUsers)}
-          delta={`${formatNumber(overview?.onlineUsers)} online now`}
-          trend="up"
-          tint="indigo"
-          loading={loading}
-        />
-        <StatCard
-          label="Support Tickets"
-          value={formatNumber(overview?.totalReports ?? overview?.reportedUsers)}
-          delta={(overview?.totalReports ?? overview?.reportedUsers) ? 'Needs attention' : 'All clear'}
-          trend={(overview?.totalReports ?? overview?.reportedUsers) ? 'down' : 'flat'}
-          tint="rose"
-          loading={loading}
-        />
+        {[
+          { label: 'Total Users', numericValue: overview?.totalUsers, delta: growthLabel, trend: 'up' as const, tint: 'blue' as const, icon: <Users className={iconSize} strokeWidth={2} />, sparkSeed: 11 },
+          { label: "Today's Registrations", numericValue: overview?.usersToday, delta: 'Last 24h', trend: 'up' as const, tint: 'green' as const, icon: <UserPlus className={iconSize} strokeWidth={2} />, sparkSeed: 22 },
+          { label: 'Weekly Registrations', numericValue: overview?.usersThisWeek, delta: 'Last 7 days', trend: 'up' as const, tint: 'purple' as const, icon: <Calendar className={iconSize} strokeWidth={2} />, sparkSeed: 33 },
+          { label: 'Monthly Registrations', numericValue: overview?.usersThisMonth, delta: 'Last 30 days', trend: 'up' as const, tint: 'orange' as const, icon: <CalendarDays className={iconSize} strokeWidth={2} />, sparkSeed: 44 },
+          { label: 'Active Users', numericValue: overview?.activeUsers, delta: `${overview?.onlineUsers ?? 0} online now`, trend: 'up' as const, tint: 'cyan' as const, icon: <Zap className={iconSize} strokeWidth={2} />, sparkSeed: 55 },
+          { label: 'Support Tickets', numericValue: ticketCount, delta: ticketCount ? 'Needs attention' : 'All clear', trend: (ticketCount ? 'down' : 'flat') as 'down' | 'flat', tint: 'pink' as const, icon: <Ticket className={iconSize} strokeWidth={2} />, sparkSeed: 66 },
+        ].map((card, i) => (
+          <div key={card.label} className={`stagger-${i + 1}`}>
+            <StatCard
+              label={card.label}
+              value={card.numericValue ?? 0}
+              numericValue={card.numericValue}
+              delta={card.delta}
+              trend={card.trend}
+              tint={card.tint}
+              icon={card.icon}
+              loading={loading}
+              sparkSeed={card.sparkSeed}
+            />
+          </div>
+        ))}
       </div>
 
-      {/* Interactive registrations explorer + recent users */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+      <QuickActionsPanel overview={overview} loading={loading} />
+
+      <SystemOverview
+        overview={overview}
+        loading={loading}
+        hasError={!!error}
+        responseTimeMs={responseTimeMs}
+      />
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         <div className="xl:col-span-2">
-          <RegistrationsPanel />
+          <ErrorBoundary title="Registrations panel error">
+            <RegistrationsPanel />
+          </ErrorBoundary>
         </div>
-        <RecentUsersTable users={recentUsers} loading={loading} />
+        <ErrorBoundary title="Recent users error">
+          <RecentUsersTable users={recentUsers} loading={loading} />
+        </ErrorBoundary>
       </div>
 
-      <RecentActivity items={recent} loading={loadingRecent} />
+      <ErrorBoundary title="Activity feed error">
+        <RecentActivity items={recent} loading={loadingRecent} />
+      </ErrorBoundary>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { createContext, useCallback, useEffect, useMemo, useState, ReactNode } f
 import { ADMIN_KEY, tokenStorage } from '../services/api';
 import { authService } from '../services/authService';
 import { disconnectSocket, reconnectWithFreshToken } from '../utils/socket';
+import { readJson, writeJson } from '../utils/storage';
 import type { AdminUser, LoginRequest } from '../types';
 
 interface AuthContextValue {
@@ -20,10 +21,7 @@ interface Props {
 }
 
 export function AuthProvider({ children }: Props) {
-  const [admin, setAdmin] = useState<AdminUser | null>(() => {
-    const cached = localStorage.getItem(ADMIN_KEY);
-    return cached ? (JSON.parse(cached) as AdminUser) : null;
-  });
+  const [admin, setAdmin] = useState<AdminUser | null>(() => readJson<AdminUser>(ADMIN_KEY));
   const [token, setToken] = useState<string | null>(() => tokenStorage.get());
   const [loading, setLoading] = useState(false);
   const [initializing, setInitializing] = useState<boolean>(!!tokenStorage.get());
@@ -40,7 +38,7 @@ export function AuthProvider({ children }: Props) {
         const me = await authService.me();
         if (!cancelled && me) {
           setAdmin(me);
-          localStorage.setItem(ADMIN_KEY, JSON.stringify(me));
+          writeJson(ADMIN_KEY, me);
         }
       } catch {
         if (!cancelled) {
@@ -63,7 +61,7 @@ export function AuthProvider({ children }: Props) {
     try {
       const res = await authService.login(payload);
       tokenStorage.set(res.token);
-      localStorage.setItem(ADMIN_KEY, JSON.stringify(res.admin));
+      writeJson(ADMIN_KEY, res.admin);
       setToken(res.token);
       setAdmin(res.admin);
       reconnectWithFreshToken();

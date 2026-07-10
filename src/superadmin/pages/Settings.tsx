@@ -8,6 +8,15 @@ import settingsService from '../services/settingsService';
 import { SkeletonRows } from '../components/LoadingSkeleton';
 import type { AppSettings } from '../types';
 
+const DEFAULT_FEATURES: AppSettings['features'] = {
+  voiceCalls: true,
+  videoCalls: true,
+  groups: true,
+  broadcasts: true,
+  fileSharing: true,
+  locationSharing: true,
+};
+
 const FEATURE_KEYS: { key: keyof AppSettings['features']; label: string; helper: string }[] = [
   { key: 'voiceCalls', label: 'Voice calls', helper: 'Enable peer-to-peer voice calls.' },
   { key: 'videoCalls', label: 'Video calls', helper: 'Enable peer-to-peer video calls.' },
@@ -44,7 +53,12 @@ export default function Settings() {
 
   function patchFeatures(key: keyof AppSettings['features'], value: boolean) {
     setSettings((s) =>
-      s ? { ...s, features: { ...s.features, [key]: value } } : s,
+      s
+        ? {
+            ...s,
+            features: { ...(s.features ?? DEFAULT_FEATURES), [key]: value },
+          }
+        : s,
     );
   }
 
@@ -173,7 +187,7 @@ export default function Settings() {
                 key={f.key}
                 label={f.label}
                 helper={f.helper}
-                checked={settings.features[f.key]}
+                checked={settings.features?.[f.key] ?? DEFAULT_FEATURES[f.key]}
                 onChange={(v) => patchFeatures(f.key, v)}
               />
             ))}

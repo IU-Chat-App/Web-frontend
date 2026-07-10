@@ -1,133 +1,133 @@
 import { NavLink } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Users,
+  ShieldCheck,
+  LifeBuoy,
+  Settings,
+  Rocket,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 
 interface NavItem {
   to: string;
   label: string;
-  icon: JSX.Element;
+  icon: typeof LayoutDashboard;
 }
 
-const iconClass = 'w-5 h-5';
-
-/**
- * Primary navigation for the Super Admin Portal.
- *   Dashboard → /admin/dashboard
- *   Users     → /admin/users
- *   Admins    → /admin/admins         (manage admin teammates — super-admin only)
- *   Support   → /admin/reports        (support ticket center)
- *   Settings  → /admin/settings
- */
 const navItems: NavItem[] = [
-  {
-    to: '/admin/dashboard',
-    label: 'Dashboard',
-    icon: (
-      <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l9-9 9 9M5 10v10h4v-6h6v6h4V10" />
-      </svg>
-    ),
-  },
-  {
-    to: '/admin/users',
-    label: 'Users',
-    icon: (
-      <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H2v-2a4 4 0 013-3.87m4-3a4 4 0 110-8 4 4 0 010 8zm6-4a3 3 0 110-6 3 3 0 010 6z" />
-      </svg>
-    ),
-  },
-  {
-    to: '/admin/admins',
-    label: 'Admins',
-    icon: (
-      <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 11a4 4 0 100-8 4 4 0 000 8z" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19 8l1.5 1.5L23 7" />
-      </svg>
-    ),
-  },
-  {
-    to: '/admin/reports',
-    label: 'Support',
-    icon: (
-      <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 5.636A9 9 0 105.636 18.364 9 9 0 0018.364 5.636zM9 9h6v6H9z" />
-      </svg>
-    ),
-  },
-  {
-    to: '/admin/settings',
-    label: 'Settings',
-    icon: (
-      <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6z" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09a1.7 1.7 0 00-1.11-1.55 1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.7 1.7 0 00.34-1.87 1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09a1.7 1.7 0 001.55-1.11 1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06a1.7 1.7 0 001.87.34H9a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.55 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06a1.7 1.7 0 00-.34 1.87V9a1.7 1.7 0 001.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.55 1z" />
-      </svg>
-    ),
-  },
+  { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/admin/users', label: 'Users', icon: Users },
+  { to: '/admin/admins', label: 'Admins', icon: ShieldCheck },
+  { to: '/admin/reports', label: 'Support', icon: LifeBuoy },
+  { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
 interface Props {
   open: boolean;
+  collapsed: boolean;
   onClose: () => void;
+  onToggleCollapse: () => void;
 }
 
-export default function Sidebar({ open, onClose }: Props) {
+export default function Sidebar({ open, collapsed, onClose, onToggleCollapse }: Props) {
+  const isCompact = collapsed && !open;
+
   return (
     <>
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+          className="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-sm lg:hidden"
           onClick={onClose}
           aria-hidden
         />
       )}
 
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transform transition-transform duration-200 ease-out lg:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed lg:sticky top-0 left-0 z-40 h-screen flex flex-col
+          bg-gradient-sidebar text-white shadow-glow-lg
+          transform transition-all duration-400 ease-in-out
+          ${open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+          ${isCompact ? 'w-[76px]' : 'w-64'}
+        `}
       >
-        <div className="h-16 flex items-center gap-3 px-6 border-b border-slate-200 dark:border-slate-800">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-blue to-purple flex items-center justify-center text-white font-bold text-lg shadow-glow">
+        {/* Logo */}
+        <div className={`flex items-center gap-3 px-5 h-[72px] flex-shrink-0 ${isCompact ? 'justify-center px-3' : ''}`}>
+          <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white font-bold text-lg shadow-lg flex-shrink-0">
             IU
           </div>
-          <div>
-            <div className="font-display font-bold text-text-dark dark:text-white leading-none">
-              IU Chat
+          {!isCompact && (
+            <div className="min-w-0 animate-fade-in">
+              <div className="font-display font-bold text-white leading-tight text-lg">IU Chat</div>
+              <div className="text-xs text-white/70 mt-0.5">Control Center</div>
             </div>
-            <div className="text-xs text-text-light dark:text-slate-400 mt-0.5">Super Admin</div>
-          </div>
+          )}
         </div>
 
-        <nav className="px-3 py-4 space-y-1">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={onClose}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-primary-blue text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-text-dark dark:hover:text-white'
-                }`
-              }
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
+        {/* Navigation */}
+        <nav className={`flex-1 px-3 py-2 space-y-1 overflow-y-auto ${isCompact ? 'px-2' : ''}`}>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={onClose}
+                title={isCompact ? item.label : undefined}
+                className={({ isActive }) =>
+                  `group flex items-center gap-3 px-3 py-3 rounded-2xl text-sm font-medium
+                  transition-all duration-200 ease-out
+                  ${isCompact ? 'justify-center px-2' : ''}
+                  ${
+                    isActive
+                      ? 'bg-gradient-brand-active text-white shadow-lg shadow-pink-500/20 scale-[1.02]'
+                      : 'text-white/80 hover:bg-white/15 hover:text-white hover:translate-x-0.5'
+                  }`
+                }
+              >
+                <Icon className="w-5 h-5 flex-shrink-0" strokeWidth={1.8} />
+                {!isCompact && <span>{item.label}</span>}
+              </NavLink>
+            );
+          })}
         </nav>
 
-        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-slate-200 dark:border-slate-800">
-          <div className="rounded-xl bg-gradient-to-br from-primary-blue/10 to-purple/10 dark:from-primary-blue/20 dark:to-purple/20 p-4">
-            <p className="text-xs font-semibold text-text-dark dark:text-white">Need help?</p>
-            <p className="text-xs text-text-light dark:text-slate-400 mt-1">
-              Read the docs or contact engineering.
-            </p>
+        {/* Promo card */}
+        {!isCompact && (
+          <div className="px-3 pb-3 flex-shrink-0">
+            <div className="rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 p-4 animate-fade-in">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center mb-3 shadow-lg">
+                <Rocket className="w-5 h-5 text-white" strokeWidth={1.8} />
+              </div>
+              <p className="text-sm font-semibold text-white">Need assistance?</p>
+              <p className="text-xs text-white/70 mt-1 leading-relaxed">
+                Explore docs or reach out to our engineering team.
+              </p>
+              <a
+                href="mailto:support@iuindia.com"
+                className="mt-3 inline-flex items-center justify-center w-full px-3 py-2 rounded-xl
+                  bg-white text-brand-start text-xs font-bold
+                  hover:bg-white/90 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200
+                  shadow-md"
+              >
+                Get Help
+              </a>
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* Collapse toggle — desktop only */}
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="hidden lg:flex items-center justify-center h-10 mx-3 mb-4 rounded-xl
+            bg-white/10 hover:bg-white/20 text-white/80 hover:text-white
+            transition-all duration-200 flex-shrink-0"
+        >
+          {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+        </button>
       </aside>
     </>
   );

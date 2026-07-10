@@ -20,6 +20,10 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html.dark body {
+    @apply bg-slate-950 text-slate-100;
+  }
+
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Poppins', 'Inter', system-ui, -apple-system, sans-serif;
   }
@@ -39,47 +43,126 @@
     @apply animate-fade-in-up;
   }
 
-  /* Glassmorphism effect */
   .glass {
-    @apply bg-white/80 backdrop-blur-xl border border-white/20;
+    @apply bg-white/80 backdrop-blur-xl border border-white/30;
   }
 
   .glass-dark {
-    @apply bg-black/20 backdrop-blur-xl border border-white/10;
+    @apply bg-slate-900/80 backdrop-blur-xl border border-white/10;
   }
 
-  /* Gradient text */
   .gradient-text {
-    @apply bg-gradient-to-r from-primary-blue via-purple to-primary-blue bg-clip-text text-transparent;
-    background-size: 200% auto;
-    animation: gradient-shift 3s ease infinite;
+    @apply bg-gradient-to-r from-brand-start via-brand-mid to-brand-end bg-clip-text text-transparent;
   }
 
-  @keyframes gradient-shift {
-    0%, 100% { background-position: 0% center; }
-    50% { background-position: 100% center; }
+  .admin-dashboard {
+    @apply max-w-[1600px] mx-auto w-full;
   }
 
-  /* Smooth scroll */
-  html {
-    scroll-behavior: smooth;
+  /* Premium button variants */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl
+      bg-gradient-brand text-white font-semibold text-sm
+      shadow-glow hover:shadow-glow-lg hover:scale-[1.02]
+      active:scale-[0.98] transition-all duration-200
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-mid focus-visible:ring-offset-2
+      relative overflow-hidden;
   }
 
-  /* Custom scrollbar */
-  ::-webkit-scrollbar {
-    width: 10px;
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl
+      bg-white border border-border-light text-text-dark font-semibold text-sm
+      shadow-soft hover:shadow-soft-lg hover:border-brand-mid/30 hover:scale-[1.02]
+      active:scale-[0.98] transition-all duration-200
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-mid focus-visible:ring-offset-2
+      dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200;
   }
 
-  ::-webkit-scrollbar-track {
-    background-color: #f1f5f9;
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl
+      bg-rose-50 border border-rose-200 text-rose-600 font-semibold text-sm
+      hover:bg-rose-100 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2
+      dark:bg-rose-500/10 dark:border-rose-500/30 dark:text-rose-400;
   }
 
-  ::-webkit-scrollbar-thumb {
-    background-color: #0084FF;
-    border-radius: 9999px;
+  .btn-success {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl
+      bg-emerald-50 border border-emerald-200 text-emerald-600 font-semibold text-sm
+      hover:bg-emerald-100 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2
+      dark:bg-emerald-500/10 dark:border-emerald-500/30 dark:text-emerald-400;
   }
 
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: #0066CC;
+  .btn-pill {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium
+      bg-white border border-border-light text-text-dark shadow-soft
+      hover:shadow-card-hover hover:-translate-y-0.5 hover:border-brand-mid/30
+      transition-all duration-200
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-mid
+      dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200;
   }
+
+  .card-premium {
+    @apply rounded-card bg-white border border-border-light shadow-card
+      hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-300
+      dark:bg-slate-900 dark:border-slate-800;
+  }
+
+  .skeleton-shimmer {
+    @apply bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 dark:from-slate-800 dark:via-slate-700 dark:to-slate-800;
+    background-size: 200% 100%;
+    animation: shimmer 1.5s ease-in-out infinite;
+  }
+
+  .ripple-effect {
+    @apply relative overflow-hidden;
+  }
+
+  .ripple-effect::after {
+    content: '';
+    @apply absolute inset-0 opacity-0;
+    border-radius: inherit;
+    background: radial-gradient(circle, rgba(255,255,255,0.4) 0%, transparent 70%);
+    transform: scale(0);
+    transition: transform 0.4s, opacity 0.4s;
+  }
+
+  .ripple-effect:active::after {
+    transform: scale(2.5);
+    opacity: 1;
+    transition: 0s;
+  }
+}
+
+@layer utilities {
+  .stagger-1 { animation-delay: 0.05s; }
+  .stagger-2 { animation-delay: 0.1s; }
+  .stagger-3 { animation-delay: 0.15s; }
+  .stagger-4 { animation-delay: 0.2s; }
+  .stagger-5 { animation-delay: 0.25s; }
+  .stagger-6 { animation-delay: 0.3s; }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background-color: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #7B61FF, #A855F7);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #5B4CFD, #7B61FF);
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background-color: #1e293b;
 }

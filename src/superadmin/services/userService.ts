@@ -1,4 +1,5 @@
 import api, { unwrap } from './api';
+import { normalizeAppUser, normalizeUserList } from '../utils/normalizeApi';
 import type { AppUser, Paginated, UserSort, UserStatus } from '../types';
 
 export interface ListUsersParams {
@@ -18,20 +19,47 @@ export interface ListUsersParams {
  * User management service. All data comes from the backend.
  *
  * Backend endpoints:
- *   GET    /admin/users?page=&pageSize=&search=&status=&sort=&online=
+ *   GET    /admin/users?page=&limit=&search=&status=
  *   GET    /admin/users/:id
  *   POST   /admin/users/:id/block
  *   POST   /admin/users/:id/unblock
  *   DELETE /admin/users/:id
  */
 export const userService = {
-  list: (params: ListUsersParams = {}) =>
-    unwrap<Paginated<AppUser>>(api.get('/admin/users', { params })),
+  list: async (params: ListUsersParams = {}): Promise<Paginated<AppUser>> => {
+    const { pageSize, sort: _sort, online: _online, registeredFrom: _rf, registeredTo: _rt, ...rest } =
+      params;
+    const res = await unwrap<unknown>(
+      api.get('/admin/users', {
+        params: {
+          ...rest,
+          page: params.page ?? 1,
+          limit: pageSize ?? 20,
+        },
+      }),
+    );
+    return normalizeUserList(res);
+  },
 
-  get: (id: string) => unwrap<AppUser>(api.get(`/admin/users/${id}`)),
+  get: async (id: string): Promise<AppUser> => {
+    const res = await unwrap<{ user?: Record<string, unknown> } | Record<string, unknown>>(
+      api.get(`/admin/users/${id}`),
+    );
+    const raw =
+      res && typeof res === 'object' && 'user' in res
+        ? (res.user as Record<string, unknown>)
+        : (res as Record<string, unknown>);
+    return normalizeAppUser(raw);
+  },
 
-  block: (id: string) => unwrap<AppUser>(api.post(`/admin/users/${id}/block`)),
-  unblock: (id: string) => unwrap<AppUser>(api.post(`/admin/users/${id}/unblock`)),
+  block: (id: string) =>
+    unwrap<AppUser>(api.patch(`/admin/users/${id}/block`)).then((u) =>
+      normalizeAppUser(u as unknown as Record<string, unknown>),
+    ),
+  unblock: (id: string) =>
+    unwrap<AppUser>(api.patch(`/admin/users/${id}/unblock`)).then((u) =>
+      normalizeAppUser(u as unknown as Record<string, unknown>),
+    ),
   remove: (id: string) => api.delete(`/admin/users/${id}`),
 
   /** Export all users by paginating through the API server-side (max 50 pages). */

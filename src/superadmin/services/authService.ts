@@ -1,5 +1,6 @@
 import api, { ADMIN_KEY, isDevMockToken, tokenStorage, unwrap } from './api';
 import { DEV_TOKEN_PREFIX } from './apiConfig';
+import { readJson } from '../utils/storage';
 import type { AdminUser, LoginRequest, LoginResponse } from '../types';
 
 /**
@@ -53,14 +54,8 @@ export const authService = {
     // user out while the real backend is still offline.
     const token = tokenStorage.get();
     if (isDevMockToken(token)) {
-      const cached = localStorage.getItem(ADMIN_KEY);
-      if (cached) {
-        try {
-          return JSON.parse(cached) as AdminUser;
-        } catch {
-          // Fall through to the real API call below.
-        }
-      }
+      const cached = readJson<AdminUser>(ADMIN_KEY);
+      if (cached) return cached;
     }
     // Backend may return either { admin: AdminUser } or AdminUser directly.
     // Normalize so the AuthContext always sees a flat admin record.

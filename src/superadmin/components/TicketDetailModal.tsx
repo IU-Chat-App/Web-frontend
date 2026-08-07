@@ -96,16 +96,17 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
     setSending(true);
     try {
       const newReply: TicketReply = await reportService.replyTicket(detail.id, trimmed);
+      const prevReplies = Array.isArray(detail.replies) ? detail.replies : [];
       setDetail({
         ...detail,
-        replies: [...detail.replies, newReply],
-        repliesCount: detail.repliesCount + 1,
+        replies: [...prevReplies, newReply],
+        repliesCount: (detail.repliesCount || prevReplies.length) + 1,
         updatedAt: newReply.createdAt,
         status: detail.status === 'open' ? 'in_progress' : detail.status,
       });
       onUpdated?.({
         ...detail,
-        repliesCount: detail.repliesCount + 1,
+        repliesCount: (detail.repliesCount || prevReplies.length) + 1,
         updatedAt: newReply.createdAt,
         status: detail.status === 'open' ? 'in_progress' : detail.status,
       });
@@ -195,14 +196,14 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
           {/* User info */}
           <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-blue to-purple text-white flex items-center justify-center text-xs font-bold">
-              {initials(detail.user.name)}
+              {initials(detail.user?.name)}
             </div>
             <div className="min-w-0">
               <p className="font-semibold text-text-dark dark:text-white text-sm truncate">
-                {detail.user.name}
+                {detail.user?.name || 'Unknown user'}
               </p>
               <p className="text-xs text-text-light dark:text-slate-400 truncate">
-                User · #{detail.user.id}
+                User · #{detail.user?.id || '—'}
               </p>
             </div>
             {detail.assignedTo && (
@@ -217,8 +218,8 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
 
           {/* Conversation */}
           <div className="space-y-3 max-h-[40vh] overflow-y-auto pr-1">
-            {detail.replies.map((r) => {
-              const isAdmin = r.author.role === 'admin';
+            {(Array.isArray(detail.replies) ? detail.replies : []).map((r) => {
+              const isAdmin = r.author?.role === 'admin';
               return (
                 <div
                   key={r.id}
@@ -231,7 +232,7 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
                         : 'bg-gradient-to-br from-primary-blue to-purple'
                     }`}
                   >
-                    {initials(r.author.name)}
+                    {initials(r.author?.name)}
                   </div>
                   <div
                     className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${
@@ -241,7 +242,7 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
                     }`}
                   >
                     <p className="font-semibold text-xs mb-0.5">
-                      {r.author.name}
+                      {r.author?.name || 'User'}
                       {isAdmin && <span className="ml-2 font-normal opacity-70">Admin</span>}
                     </p>
                     <p className="whitespace-pre-wrap">{r.body}</p>

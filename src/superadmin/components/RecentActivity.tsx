@@ -67,6 +67,9 @@ interface Props {
 }
 
 export default function RecentActivity({ items, loading, emptyMessage = 'No recent activity.' }: Props) {
+  // Guard against a non-array payload so a backend shape mismatch cannot blank the page.
+  const list = Array.isArray(items) ? items : [];
+
   return (
     <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-soft">
       <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -88,13 +91,13 @@ export default function RecentActivity({ items, loading, emptyMessage = 'No rece
             </span>
           </div>
         )}
-        {!loading && items.length === 0 && (
+        {!loading && list.length === 0 && (
           <div className="px-5 py-10 text-center text-sm text-text-light dark:text-slate-400">
             {emptyMessage}
           </div>
         )}
         {!loading &&
-          items.map((item) => (
+          list.map((item) => (
             <div key={item.id} className="px-5 py-3 flex items-start gap-3">
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${

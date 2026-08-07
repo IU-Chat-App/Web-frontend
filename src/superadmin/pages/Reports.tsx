@@ -59,8 +59,11 @@ export default function Reports() {
         priority,
         search: debouncedSearch || undefined,
       });
-      setData(res.data);
-      setTotal(res.total);
+      setData(Array.isArray(res?.data) ? res.data : []);
+      setTotal(Number(res?.total) || 0);
+    } catch {
+      setData([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
@@ -89,11 +92,11 @@ export default function Reports() {
         render: (t) => (
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary-blue to-purple text-white flex items-center justify-center text-xs font-bold">
-              {initials(t.user.name)}
+              {initials(t.user?.name)}
             </div>
             <div className="min-w-0">
               <p className="font-semibold text-text-dark dark:text-white truncate">
-                {t.user.name}
+                {t.user?.name || 'Unknown user'}
               </p>
               <p className="text-xs text-text-light dark:text-slate-400">#{t.id}</p>
             </div>

@@ -81,8 +81,12 @@ export default function Users() {
         registeredFrom: registeredFrom || undefined,
         registeredTo: registeredTo || undefined,
       });
-      setData(res.data);
-      setTotal(res.total);
+      setData(Array.isArray(res?.data) ? res.data : []);
+      setTotal(Number(res?.total) || 0);
+    } catch (e) {
+      setData([]);
+      setTotal(0);
+      toast.error((e as { message?: string }).message ?? 'Failed to load users');
     } finally {
       setLoading(false);
     }

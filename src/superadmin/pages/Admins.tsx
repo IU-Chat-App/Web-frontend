@@ -72,9 +72,11 @@ export default function Admins() {
         search: debouncedSearch,
         role,
       });
-      setData(res.data);
-      setTotal(res.total);
+      setData(Array.isArray(res?.data) ? res.data : []);
+      setTotal(Number(res?.total) || 0);
     } catch (e) {
+      setData([]);
+      setTotal(0);
       toast.error(getApiErrorMessage(e));
     } finally {
       setLoading(false);
@@ -167,9 +169,11 @@ export default function Admins() {
         header: 'Role',
         render: (a) => (
           <span
-            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${ROLE_BADGE[a.role]}`}
+            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${
+              ROLE_BADGE[a.role] ?? ROLE_BADGE.admin
+            }`}
           >
-            {ROLE_LABEL[a.role]}
+            {ROLE_LABEL[a.role] ?? a.role ?? 'admin'}
           </span>
         ),
       },

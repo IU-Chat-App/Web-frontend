@@ -41,24 +41,27 @@ function Pill({ className, children }: { className: string; children: React.Reac
 }
 
 export function PriorityBadge({ priority }: { priority: TicketPriority }) {
+  const style = PRIORITY_STYLES[priority] ?? PRIORITY_STYLES.medium;
   return (
-    <Pill className={PRIORITY_STYLES[priority]}>
+    <Pill className={style}>
       {priority === 'urgent' && (
         <span className="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1.5 animate-pulse" />
       )}
-      <span className="capitalize">{priority}</span>
+      <span className="capitalize">{priority || 'medium'}</span>
     </Pill>
   );
 }
 
 export function StatusBadge({ status }: { status: TicketStatus }) {
-  return <Pill className={STATUS_STYLES[status]}>{STATUS_LABELS[status]}</Pill>;
+  const style = STATUS_STYLES[status] ?? STATUS_STYLES.open;
+  const label = STATUS_LABELS[status] ?? String(status || 'Open').replace(/_/g, ' ');
+  return <Pill className={style}>{label}</Pill>;
 }
 
 export function CategoryBadge({ category }: { category: TicketCategory }) {
   return (
     <Pill className="bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
-      {CATEGORY_LABELS[category]}
+      {CATEGORY_LABELS[category] ?? String(category || 'Other').replace(/_/g, ' ')}
     </Pill>
   );
 }

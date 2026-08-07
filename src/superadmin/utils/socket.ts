@@ -9,7 +9,8 @@ let socket: Socket | null = null;
 export function getSocket(): Socket {
   if (socket) return socket;
 
-  socket = io(SOCKET_URL, {
+  // Backend mounts admin realtime on the `/admin` Socket.IO namespace.
+  socket = io(`${SOCKET_URL.replace(/\/$/, '')}/admin`, {
     transports: ['websocket', 'polling'],
     autoConnect: true,
     reconnection: true,

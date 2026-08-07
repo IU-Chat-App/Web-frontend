@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import dashboardService from '../services/dashboardService';
+import dashboardService, { mapStatsToOverview } from '../services/dashboardService';
 import { getSocket, SOCKET_EVENTS } from '../utils/socket';
 import StatCard from '../components/StatCard';
 import RecentActivity from '../components/RecentActivity';
@@ -70,17 +70,20 @@ export default function Dashboard() {
     };
   }, [loadAll, loadRecent]);
 
-  // Real-time updates via socket.io.
+  // Real-time updates via socket.io (admin namespace).
   useEffect(() => {
     const socket = getSocket();
 
     function onStats(payload: Partial<DashboardOverview>) {
-      setOverview((prev) => (prev ? { ...prev, ...payload } : (payload as DashboardOverview)));
+      // Backend emits raw `/dashboard/stats` field names — normalize first.
+      const mapped = mapStatsToOverview(payload);
+      setOverview((prev) => (prev ? { ...prev, ...mapped } : mapped));
     }
     function onPresence(payload: { onlineUsers: number }) {
       setOverview((prev) => (prev ? { ...prev, onlineUsers: payload.onlineUsers } : prev));
     }
     function onActivity(item: ActivityItem) {
+      if (!item || typeof item !== 'object' || !('id' in item)) return;
       setRecent((prev) => [item, ...prev].slice(0, ACTIVITY_LIMIT));
     }
     function onRegistration() {

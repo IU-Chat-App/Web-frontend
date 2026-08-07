@@ -29,6 +29,9 @@ export default function Settings() {
     setLoading(true);
     try {
       setSettings(await settingsService.get());
+    } catch (e) {
+      setSettings(null);
+      toast.error((e as { message?: string }).message ?? 'Failed to load settings');
     } finally {
       setLoading(false);
     }
@@ -44,7 +47,21 @@ export default function Settings() {
 
   function patchFeatures(key: keyof AppSettings['features'], value: boolean) {
     setSettings((s) =>
-      s ? { ...s, features: { ...s.features, [key]: value } } : s,
+      s
+        ? {
+            ...s,
+            features: {
+              voiceCalls: true,
+              videoCalls: true,
+              groups: true,
+              broadcasts: true,
+              fileSharing: true,
+              locationSharing: true,
+              ...s.features,
+              [key]: value,
+            },
+          }
+        : s,
     );
   }
 
@@ -101,8 +118,10 @@ export default function Settings() {
         <h3 className="font-display font-semibold text-text-dark dark:text-white">
           App configuration
         </h3>
-        {loading || !settings ? (
+        {loading ? (
           <SkeletonRows count={4} />
+        ) : !settings ? (
+          <p className="text-sm text-text-light dark:text-slate-400">Unable to load settings.</p>
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -136,8 +155,10 @@ export default function Settings() {
         <h3 className="font-display font-semibold text-text-dark dark:text-white mb-4">
           Max upload limits
         </h3>
-        {loading || !settings ? (
+        {loading ? (
           <SkeletonRows count={2} />
+        ) : !settings ? (
+          <p className="text-sm text-text-light dark:text-slate-400">Unable to load settings.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <NumberInput
@@ -164,8 +185,10 @@ export default function Settings() {
         <h3 className="font-display font-semibold text-text-dark dark:text-white mb-4">
           Feature toggles
         </h3>
-        {loading || !settings ? (
+        {loading ? (
           <SkeletonRows count={3} />
+        ) : !settings ? (
+          <p className="text-sm text-text-light dark:text-slate-400">Unable to load settings.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {FEATURE_KEYS.map((f) => (
@@ -173,7 +196,7 @@ export default function Settings() {
                 key={f.key}
                 label={f.label}
                 helper={f.helper}
-                checked={settings.features[f.key]}
+                checked={!!settings.features?.[f.key]}
                 onChange={(v) => patchFeatures(f.key, v)}
               />
             ))}
@@ -186,8 +209,10 @@ export default function Settings() {
         <h3 className="font-display font-semibold text-text-dark dark:text-white">
           Legal content
         </h3>
-        {loading || !settings ? (
+        {loading ? (
           <SkeletonRows count={3} />
+        ) : !settings ? (
+          <p className="text-sm text-text-light dark:text-slate-400">Unable to load settings.</p>
         ) : (
           <>
             <div>

@@ -19,22 +19,25 @@ export interface ListUsersParams {
  * User management service. All data comes from the backend.
  *
  * Backend endpoints:
- *   GET    /admin/users?page=&limit=&search=&status=
+ *   GET    /admin/users?page=&limit=&search=&status=&sort=&online=&registeredFrom=&registeredTo=
  *   GET    /admin/users/:id
- *   POST   /admin/users/:id/block
- *   POST   /admin/users/:id/unblock
+ *   PATCH  /admin/users/:id/block
+ *   PATCH  /admin/users/:id/unblock
  *   DELETE /admin/users/:id
  */
 export const userService = {
   list: async (params: ListUsersParams = {}): Promise<Paginated<AppUser>> => {
-    const { pageSize, sort: _sort, online: _online, registeredFrom: _rf, registeredTo: _rt, ...rest } =
-      params;
     const res = await unwrap<unknown>(
       api.get('/admin/users', {
         params: {
-          ...rest,
           page: params.page ?? 1,
-          limit: pageSize ?? 20,
+          limit: Math.min(100, params.pageSize ?? 20),
+          search: params.search || undefined,
+          status: params.status || undefined,
+          sort: params.sort || undefined,
+          online: params.online ? true : undefined,
+          registeredFrom: params.registeredFrom || undefined,
+          registeredTo: params.registeredTo || undefined,
         },
       }),
     );
@@ -64,7 +67,7 @@ export const userService = {
 
   /** Export all users by paginating through the API server-side (max 50 pages). */
   exportAll: async (params: ListUsersParams = {}): Promise<AppUser[]> => {
-    const pageSize = 200;
+    const pageSize = 100;
     const collected: AppUser[] = [];
     let page = 1;
     while (page <= 50) {

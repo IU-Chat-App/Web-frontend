@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import reportService from '../services/reportService';
 import DataTable, { Column } from '../components/DataTable';
 import Pagination from '../components/Pagination';
@@ -6,6 +7,7 @@ import SearchBar from '../components/SearchBar';
 import TicketDetailModal from '../components/TicketDetailModal';
 import { PriorityBadge, StatusBadge, CategoryBadge } from '../components/TicketBadges';
 import { useDebounce } from '../hooks/useDebounce';
+import { getApiErrorMessage } from '../utils/apiDebug';
 import { formatDateTime, initials, timeAgo } from '../utils/format';
 import type {
   SupportTicket,
@@ -17,6 +19,7 @@ const STATUS_FILTERS: { value: '' | TicketStatus; label: string }[] = [
   { value: '', label: 'All' },
   { value: 'open', label: 'Open' },
   { value: 'in_progress', label: 'In progress' },
+  { value: 'pending_user', label: 'Pending user' },
   { value: 'resolved', label: 'Resolved' },
   { value: 'closed', label: 'Closed' },
 ];
@@ -61,6 +64,10 @@ export default function Reports() {
       });
       setData(res.data);
       setTotal(res.total);
+    } catch (e) {
+      setData([]);
+      setTotal(0);
+      toast.error(getApiErrorMessage(e));
     } finally {
       setLoading(false);
     }

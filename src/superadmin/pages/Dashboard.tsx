@@ -151,16 +151,36 @@ export default function Dashboard() {
       ].slice(0, ACTIVITY_LIMIT));
     }
 
+    function onUserBlocked(payload: { userId?: string; at?: string }) {
+      setRecent((prev) =>
+        [
+          {
+            id: `blocked_${payload.userId ?? Date.now()}`,
+            type: 'user_blocked' as const,
+            message: 'was blocked',
+            userId: payload.userId,
+            createdAt: payload.at ?? new Date().toISOString(),
+          },
+          ...prev,
+        ].slice(0, ACTIVITY_LIMIT),
+      );
+      setOverview((prev) =>
+        prev ? { ...prev, blockedUsers: (prev.blockedUsers ?? 0) + 1 } : prev,
+      );
+    }
+
     socket.on(SOCKET_EVENTS.STATS, onStats);
     socket.on(SOCKET_EVENTS.PRESENCE, onPresence);
     socket.on(SOCKET_EVENTS.ACTIVITY, onActivity);
     socket.on(SOCKET_EVENTS.REGISTRATION, onRegistration);
+    socket.on('admin:user_blocked', onUserBlocked);
 
     return () => {
       socket.off(SOCKET_EVENTS.STATS, onStats);
       socket.off(SOCKET_EVENTS.PRESENCE, onPresence);
       socket.off(SOCKET_EVENTS.ACTIVITY, onActivity);
       socket.off(SOCKET_EVENTS.REGISTRATION, onRegistration);
+      socket.off('admin:user_blocked', onUserBlocked);
     };
   }, []);
 

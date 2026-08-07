@@ -69,7 +69,7 @@ export interface AppUser {
 }
 
 // ---------------- Support Tickets ----------------
-export type TicketStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
+export type TicketStatus = 'open' | 'in_progress' | 'pending_user' | 'resolved' | 'closed';
 export type TicketPriority = 'low' | 'medium' | 'high' | 'urgent';
 export type TicketCategory =
   | 'bug'

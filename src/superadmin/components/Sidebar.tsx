@@ -9,19 +9,22 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
+import type { AdminRole } from '../types';
 
 interface NavItem {
   to: string;
   label: string;
   icon: typeof LayoutDashboard;
+  roles?: AdminRole[];
 }
 
 const navItems: NavItem[] = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/admin/users', label: 'Users', icon: Users },
-  { to: '/admin/admins', label: 'Admins', icon: ShieldCheck },
+  { to: '/admin/admins', label: 'Admins', icon: ShieldCheck, roles: ['super_admin'] },
   { to: '/admin/reports', label: 'Support', icon: LifeBuoy },
-  { to: '/admin/settings', label: 'Settings', icon: Settings },
+  { to: '/admin/settings', label: 'Settings', icon: Settings, roles: ['super_admin'] },
 ];
 
 interface Props {
@@ -32,7 +35,11 @@ interface Props {
 }
 
 export default function Sidebar({ open, collapsed, onClose, onToggleCollapse }: Props) {
+  const { admin } = useAuth();
   const isCompact = collapsed && !open;
+  const visibleNav = navItems.filter(
+    (item) => !item.roles || (admin?.role && item.roles.includes(admin.role)),
+  );
 
   return (
     <>
@@ -67,7 +74,7 @@ export default function Sidebar({ open, collapsed, onClose, onToggleCollapse }: 
 
         {/* Navigation */}
         <nav className={`flex-1 px-3 py-2 space-y-1 overflow-y-auto ${isCompact ? 'px-2' : ''}`}>
-          {navItems.map((item) => {
+          {visibleNav.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink

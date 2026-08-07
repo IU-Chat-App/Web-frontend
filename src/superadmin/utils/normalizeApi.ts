@@ -1,4 +1,16 @@
-import type { ActivityItem, AppUser, DashboardOverview, Paginated } from '../types';
+import type {
+  ActivityItem,
+  AppUser,
+  DashboardOverview,
+  Paginated,
+  SupportTicket,
+  SupportTicketDetail,
+  TicketAuthor,
+  TicketCategory,
+  TicketPriority,
+  TicketReply,
+  TicketStatus,
+} from '../types';
 
 /** Raw stats payload from `GET /admin/dashboard/stats` or socket `admin:stats`. */
 export interface BackendDashboardStats {
@@ -61,10 +73,11 @@ export function normalizeDashboardOverview(
 /** Map backend user rows (`display_name`, `is_blocked`, …) to portal `AppUser`. */
 export function normalizeAppUser(raw: Record<string, unknown>): AppUser {
   const isBlocked = Boolean(raw.isBlocked ?? raw.is_blocked);
+  const isActive = raw.isActive ?? raw.is_active;
   const statusRaw = raw.status as string | undefined;
   let status: AppUser['status'] = 'active';
   if (isBlocked || statusRaw === 'blocked') status = 'blocked';
-  else if (statusRaw === 'pending') status = 'pending';
+  else if (statusRaw === 'pending' || isActive === false) status = 'pending';
 
   return {
     id: String(raw.id ?? ''),
@@ -121,4 +134,154 @@ export function registrationsToActivity(users: AppUser[], limit: number): Activi
     userId: u.id,
     createdAt: u.createdAt,
   }));
+}
+
+const TICKET_STATUSES = new Set<TicketStatus>([
+  'open',
+  'in_progress',
+  'pending_user',
+  'resolved',
+  'closed',
+]);
+const TICKET_PRIORITIES = new Set<TicketPriority>(['low', 'medium', 'high', 'urgent']);
+const TICKET_CATEGORIES = new Set<TicketCategory>([
+  'bug',
+  'account',
+  'abuse',
+  'payment',
+  'feature_request',
+  'other',
+]);
+
+function asTicketStatus(value: unknown): TicketStatus {
+  const s = String(value ?? 'open') as TicketStatus;
+  return TICKET_STATUSES.has(s) ? s : 'open';
+}
+
+function asTicketPriority(value: unknown): TicketPriority {
+  const s = String(value ?? 'medium') as TicketPriority;
+  return TICKET_PRIORITIES.has(s) ? s : 'medium';
+}
+
+function asTicketCategory(value: unknown): TicketCategory {
+  const s = String(value ?? 'other') as TicketCategory;
+  return TICKET_CATEGORIES.has(s) ? s : 'other';
+}
+
+function normalizeTicketAuthor(
+  raw: Record<string, unknown> | null | undefined,
+  fallbackRole: TicketAuthor['role'] = 'user',
+): TicketAuthor {
+  const src = raw ?? {};
+  const authorType = String(src.authorType ?? src.role ?? fallbackRole);
+  const role: TicketAuthor['role'] = authorType === 'admin' ? 'admin' : 'user';
+  return {
+    id: String(src.id ?? ''),
+    name: String(src.name || (role === 'admin' ? 'Admin' : 'User')),
+    role,
+    avatar: src.avatar
+      ? String(src.avatar)
+      : src.avatarUrl
+        ? String(src.avatarUrl)
+        : undefined,
+  };
+}
+
+export function normalizeTicketReply(raw: Record<string, unknown>): TicketReply {
+  const authorRaw = (raw.author as Record<string, unknown> | undefined) ?? {};
+  const authorType = String(raw.authorType ?? authorRaw.role ?? 'user');
+  const attachmentsRaw = Array.isArray(raw.attachments) ? raw.attachments : [];
+  return {
+    id: String(raw.id ?? ''),
+    ticketId: String(raw.ticketId ?? raw.ticket_id ?? ''),
+    author: normalizeTicketAuthor(
+      { ...authorRaw, authorType },
+      authorType === 'admin' ? 'admin' : 'user',
+    ),
+    body: String(raw.body ?? raw.message ?? ''),
+    createdAt: String(raw.createdAt ?? raw.created_at ?? new Date().toISOString()),
+    attachments: attachmentsRaw.map((a, i) => {
+      if (typeof a === 'string') return { url: a, name: `Attachment ${i + 1}` };
+      const obj = (a ?? {}) as Record<string, unknown>;
+      return {
+        url: String(obj.url ?? ''),
+        name: String(obj.name ?? `Attachment ${i + 1}`),
+      };
+    }),
+  };
+}
+
+export function normalizeSupportTicket(raw: Record<string, unknown>): SupportTicket {
+  const userRaw = (raw.user as Record<string, unknown> | undefined) ?? {};
+  const assignedRaw =
+    (raw.assignedTo as Record<string, unknown> | undefined) ??
+    (raw.assignedAdmin as Record<string, unknown> | undefined);
+
+  return {
+    id: String(raw.id ?? ''),
+    subject: String(raw.subject ?? ''),
+    description: String(raw.description ?? ''),
+    category: asTicketCategory(raw.category),
+    status: asTicketStatus(raw.status),
+    priority: asTicketPriority(raw.priority),
+    user: normalizeTicketAuthor(userRaw, 'user'),
+    assignedTo: assignedRaw ? normalizeTicketAuthor(assignedRaw, 'admin') : undefined,
+    createdAt: String(raw.createdAt ?? raw.created_at ?? new Date().toISOString()),
+    updatedAt: String(raw.updatedAt ?? raw.updated_at ?? new Date().toISOString()),
+    resolvedAt: raw.resolvedAt
+      ? String(raw.resolvedAt)
+      : raw.resolved_at
+        ? String(raw.resolved_at)
+        : undefined,
+    repliesCount: Number(raw.repliesCount ?? raw.replyCount ?? raw.reply_count ?? 0) || 0,
+    unread: Boolean(raw.unread),
+  };
+}
+
+export function normalizeSupportTicketDetail(raw: Record<string, unknown>): SupportTicketDetail {
+  const base = normalizeSupportTicket(raw);
+  const repliesRaw = Array.isArray(raw.replies) ? raw.replies : [];
+  const replies = repliesRaw.map((r) => normalizeTicketReply((r ?? {}) as Record<string, unknown>));
+
+  // Seed the thread with the original description when the backend has no replies yet.
+  if (replies.length === 0 && base.description) {
+    replies.push({
+      id: `desc_${base.id}`,
+      ticketId: base.id,
+      author: base.user,
+      body: base.description,
+      createdAt: base.createdAt,
+    });
+  }
+
+  return {
+    ...base,
+    replies,
+    repliesCount: Math.max(base.repliesCount, replies.length),
+  };
+}
+
+export function normalizeTicketList(payload: unknown): Paginated<SupportTicket> {
+  const obj = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+  const rows = Array.isArray(obj.tickets)
+    ? (obj.tickets as Record<string, unknown>[])
+    : Array.isArray(obj.data)
+      ? (obj.data as Record<string, unknown>[])
+      : Array.isArray(payload)
+        ? (payload as Record<string, unknown>[])
+        : [];
+  const pagination = (obj.pagination ?? {}) as Record<string, unknown>;
+  const data = rows.map(normalizeSupportTicket);
+  const page = Number(pagination.page ?? obj.page ?? 1);
+  const pageSize = Number(
+    pagination.limit ?? pagination.pageSize ?? obj.pageSize ?? (data.length || 20),
+  );
+  const total = Number(pagination.total ?? obj.total ?? data.length);
+
+  return {
+    data,
+    total: Number.isFinite(total) ? total : data.length,
+    page: Number.isFinite(page) ? page : 1,
+    pageSize: Number.isFinite(pageSize) ? pageSize : 20,
+  };
 }

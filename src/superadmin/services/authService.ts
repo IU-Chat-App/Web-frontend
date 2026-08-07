@@ -1,15 +1,40 @@
 import api, { ADMIN_KEY, isDevMockToken, tokenStorage, unwrap } from './api';
 import { DEV_TOKEN_PREFIX } from './apiConfig';
+import { isNetworkFailure } from '../utils/apiDebug';
 import { readJson } from '../utils/storage';
 import type { AdminUser, LoginRequest, LoginResponse } from '../types';
 
 /**
  * Authentication service. Wraps the backend auth endpoints.
  *
- * In development (`npm run dev`) we fall back to a local mock session when the
- * backend is unreachable. The fallback issues a `dev_mock_…` token; admin CRUD
- * can then use the DEV local store when the API is still offline.
+ * In development (`npm run dev`) we fall back to a local mock session only when
+ * the backend is unreachable (network / CORS). Auth failures (401/403) still
+ * surface so bad credentials are not silently accepted.
  */
+
+function normalizeAdminUser(raw: unknown): AdminUser {
+  const src = (raw ?? {}) as Record<string, unknown>;
+  const roleRaw = String(src.role ?? 'admin');
+  const role =
+    roleRaw === 'superadmin' || roleRaw === 'super_admin'
+      ? 'super_admin'
+      : roleRaw === 'moderator'
+        ? 'moderator'
+        : 'admin';
+
+  return {
+    id: String(src.id ?? ''),
+    name: String(src.name ?? 'Admin'),
+    email: String(src.email ?? ''),
+    role,
+    avatar: src.avatar ? String(src.avatar) : undefined,
+    createdAt: src.createdAt
+      ? String(src.createdAt)
+      : src.created_at
+        ? String(src.created_at)
+        : undefined,
+  };
+}
 
 function makeMockLoginResponse(payload: LoginRequest): LoginResponse {
   const email = payload.email.trim() || 'admin@iuindia.com';
@@ -33,13 +58,19 @@ function makeMockLoginResponse(payload: LoginRequest): LoginResponse {
 export const authService = {
   login: async (payload: LoginRequest): Promise<LoginResponse> => {
     try {
-      return await unwrap<LoginResponse>(api.post('/admin/auth/login', payload));
+      const res = await unwrap<{ token: string; admin: unknown }>(
+        api.post('/admin/auth/login', payload),
+      );
+      return {
+        token: res.token,
+        admin: normalizeAdminUser(res.admin),
+      };
     } catch (err) {
-      if (import.meta.env.DEV) {
+      if (import.meta.env.DEV && isNetworkFailure(err)) {
         // eslint-disable-next-line no-console
         console.warn(
-          '[authService] Backend login unreachable — using a local DEV mock session. ' +
-            'This only happens in `npm run dev`; production builds still surface the error.',
+          '[authService] Backend unreachable — using a local DEV mock session. ' +
+            'This only happens in `npm run dev` when the API cannot be reached.',
           err,
         );
         return makeMockLoginResponse(payload);
@@ -58,19 +89,16 @@ export const authService = {
       if (cached) return cached;
     }
     // Backend may return either { admin: AdminUser } or AdminUser directly.
-    // Normalize so the AuthContext always sees a flat admin record.
     const payload = await unwrap<AdminUser | { admin: AdminUser }>(
       api.get('/admin/auth/me'),
     );
     if (payload && typeof payload === 'object' && 'admin' in payload) {
-      return (payload as { admin: AdminUser }).admin;
+      return normalizeAdminUser((payload as { admin: AdminUser }).admin);
     }
-    return payload as AdminUser;
+    return normalizeAdminUser(payload);
   },
 
   logout: () => api.post('/admin/auth/logout').catch(() => undefined),
-
-  refresh: () => unwrap<{ token: string }>(api.post('/admin/auth/refresh')),
 };
 
 export default authService;

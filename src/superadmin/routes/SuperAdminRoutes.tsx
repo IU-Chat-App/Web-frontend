@@ -19,12 +19,9 @@ import NotFound from '../pages/NotFound';
  *   Protected (under SuperAdminLayout):
  *              /admin/dashboard
  *              /admin/users
- *              /admin/admins          (manage admin teammates — super-admin only)
- *              /admin/reports         (Support center: tickets / replies / status / priority)
- *              /admin/settings
- *
- * Removed features (analytics, groups, calls, broadcast) are redirected to the
- * dashboard so any stale bookmarks land somewhere meaningful instead of 404.
+ *              /admin/admins          (super-admin only)
+ *              /admin/reports         (Support center)
+ *              /admin/settings        (super-admin only)
  */
 export default function SuperAdminRoutes() {
   return (
@@ -45,9 +42,23 @@ export default function SuperAdminRoutes() {
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<ErrorBoundary title="Dashboard error"><Dashboard /></ErrorBoundary>} />
         <Route path="users" element={<Users />} />
-        <Route path="admins" element={<Admins />} />
+        <Route
+          path="admins"
+          element={
+            <ProtectedRoute roles={['super_admin']}>
+              <Admins />
+            </ProtectedRoute>
+          }
+        />
         <Route path="reports" element={<Reports />} />
-        <Route path="settings" element={<Settings />} />
+        <Route
+          path="settings"
+          element={
+            <ProtectedRoute roles={['super_admin']}>
+              <Settings />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Legacy / removed feature redirects — keep bookmarks alive. */}
         <Route path="analytics" element={<Navigate to="/admin/dashboard" replace />} />

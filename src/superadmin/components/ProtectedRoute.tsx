@@ -1,13 +1,16 @@
 import { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import type { AdminRole } from '../types';
 
 interface Props {
   children: ReactNode;
+  /** When set, only these roles may access the route. */
+  roles?: AdminRole[];
 }
 
-export default function ProtectedRoute({ children }: Props) {
-  const { token, initializing } = useAuth();
+export default function ProtectedRoute({ children, roles }: Props) {
+  const { token, admin, initializing } = useAuth();
   const location = useLocation();
 
   if (initializing) {
@@ -23,6 +26,10 @@ export default function ProtectedRoute({ children }: Props) {
 
   if (!token) {
     return <Navigate to="/admin/login" replace state={{ from: location }} />;
+  }
+
+  if (roles && roles.length > 0 && (!admin || !roles.includes(admin.role))) {
+    return <Navigate to="/admin/dashboard" replace />;
   }
 
   return <>{children}</>;

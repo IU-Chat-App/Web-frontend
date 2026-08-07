@@ -9,6 +9,7 @@ import UserProfileModal from '../components/UserProfileModal';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import { useDebounce } from '../hooks/useDebounce';
 import { getSocket, SOCKET_EVENTS } from '../utils/socket';
+import { getApiErrorMessage } from '../utils/apiDebug';
 import { formatDate, initials, timeAgo } from '../utils/format';
 import { todayDateInputValue } from '../utils/dateRanges';
 import { exportCsv } from '../utils/csv';
@@ -83,6 +84,10 @@ export default function Users() {
       });
       setData(res.data);
       setTotal(res.total);
+    } catch (e) {
+      setData([]);
+      setTotal(0);
+      toast.error(getApiErrorMessage(e));
     } finally {
       setLoading(false);
     }

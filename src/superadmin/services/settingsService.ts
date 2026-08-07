@@ -74,11 +74,16 @@ export function normalizeSettings(raw: unknown): AppSettings {
 function denormalizeSettings(payload: Partial<AppSettings>): Record<string, unknown> {
   const body: Record<string, unknown> = {};
 
+  if (payload.appVersion !== undefined) body.appVersion = payload.appVersion;
   if (payload.maintenanceMode !== undefined) body.maintenanceMode = payload.maintenanceMode;
   if (payload.maintenanceMessage !== undefined) body.maintenanceMessage = payload.maintenanceMessage;
   if (payload.privacyPolicy !== undefined) body.privacyPolicy = payload.privacyPolicy;
   if (payload.termsOfService !== undefined) body.termsAndConditions = payload.termsOfService;
   if (payload.features !== undefined) body.featureToggles = payload.features;
+
+  if (payload.maxImageUploadMb !== undefined) body.maxImageUploadMb = payload.maxImageUploadMb;
+  if (payload.maxVideoUploadMb !== undefined) body.maxVideoUploadMb = payload.maxVideoUploadMb;
+  if (payload.maxAudioUploadMb !== undefined) body.maxAudioUploadMb = payload.maxAudioUploadMb;
 
   if (
     payload.maxImageUploadMb !== undefined ||

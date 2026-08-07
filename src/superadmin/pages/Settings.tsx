@@ -38,6 +38,9 @@ export default function Settings() {
     setLoading(true);
     try {
       setSettings(await settingsService.get());
+    } catch (e) {
+      setSettings(null);
+      toast.error((e as { message?: string }).message ?? 'Failed to load settings');
     } finally {
       setLoading(false);
     }

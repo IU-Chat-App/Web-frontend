@@ -7,6 +7,12 @@ import type {
   TicketReply,
   TicketStatus,
 } from '../types';
+import {
+  normalizeSupportTicket,
+  normalizeSupportTicketDetail,
+  normalizeTicketList,
+  normalizeTicketReply,
+} from '../utils/normalizeApi';
 
 export interface ListTicketsParams {
   page?: number;
@@ -19,46 +25,72 @@ export interface ListTicketsParams {
 /**
  * Support ticket service. Powers /admin/reports (the Support Center).
  *
- * Backend endpoints (every call goes to your real API — no client-side
- * mocking is applied):
- *
- *   GET  /admin/reports/tickets?page=&pageSize=&status=&priority=&search=
- *        → Paginated<SupportTicket>
- *
- *   GET  /admin/reports/tickets/:id
- *        → SupportTicketDetail (ticket + replies[])
- *
- *   POST /admin/reports/tickets/:id/replies
- *        body: { body: string }
- *        → TicketReply (the newly-created reply)
- *
- *   PUT  /admin/reports/tickets/:id/status
- *        body: { status: 'open' | 'in_progress' | 'resolved' | 'closed' }
- *        → SupportTicket
- *
- *   PUT  /admin/reports/tickets/:id/priority
- *        body: { priority: 'low' | 'medium' | 'high' | 'urgent' }
- *        → SupportTicket
- *
- * Tickets are created by end-users from the IU Chat mobile/web app via
- * `POST /users/support/tickets` (or whatever public route your backend
- * exposes). They land in this admin queue automatically.
+ * Backend contract:
+ *   GET   /admin/tickets?page=&limit=&status=&priority=&search=
+ *   GET   /admin/tickets/:id
+ *   POST  /admin/tickets/:id/reply          body: { message }
+ *   PATCH /admin/tickets/:id/status         body: { status }
+ *   PATCH /admin/tickets/:id/priority       body: { priority }
  */
 export const reportService = {
-  listTickets: (params: ListTicketsParams = {}) =>
-    unwrap<Paginated<SupportTicket>>(api.get('/admin/reports/tickets', { params })),
+  listTickets: async (params: ListTicketsParams = {}): Promise<Paginated<SupportTicket>> => {
+    const res = await unwrap<unknown>(
+      api.get('/admin/tickets', {
+        params: {
+          page: params.page ?? 1,
+          limit: params.pageSize ?? 20,
+          search: params.search || undefined,
+          status: params.status || undefined,
+          priority: params.priority || undefined,
+        },
+      }),
+    );
+    return normalizeTicketList(res);
+  },
 
-  getTicket: (id: string) =>
-    unwrap<SupportTicketDetail>(api.get(`/admin/reports/tickets/${id}`)),
+  getTicket: async (id: string): Promise<SupportTicketDetail> => {
+    const res = await unwrap<{ ticket?: Record<string, unknown> } | Record<string, unknown>>(
+      api.get(`/admin/tickets/${id}`),
+    );
+    const raw =
+      res && typeof res === 'object' && 'ticket' in res
+        ? ((res.ticket ?? {}) as Record<string, unknown>)
+        : (res as Record<string, unknown>);
+    return normalizeSupportTicketDetail(raw);
+  },
 
-  replyTicket: (id: string, body: string) =>
-    unwrap<TicketReply>(api.post(`/admin/reports/tickets/${id}/replies`, { body })),
+  replyTicket: async (id: string, body: string): Promise<TicketReply> => {
+    const res = await unwrap<{ reply?: Record<string, unknown> } | Record<string, unknown>>(
+      api.post(`/admin/tickets/${id}/reply`, { message: body }),
+    );
+    const raw =
+      res && typeof res === 'object' && 'reply' in res
+        ? ((res.reply ?? {}) as Record<string, unknown>)
+        : (res as Record<string, unknown>);
+    return normalizeTicketReply(raw);
+  },
 
-  setTicketStatus: (id: string, status: TicketStatus) =>
-    unwrap<SupportTicket>(api.put(`/admin/reports/tickets/${id}/status`, { status })),
+  setTicketStatus: async (id: string, status: TicketStatus): Promise<SupportTicket> => {
+    const res = await unwrap<{ ticket?: Record<string, unknown> } | Record<string, unknown>>(
+      api.patch(`/admin/tickets/${id}/status`, { status }),
+    );
+    const raw =
+      res && typeof res === 'object' && 'ticket' in res
+        ? ((res.ticket ?? {}) as Record<string, unknown>)
+        : (res as Record<string, unknown>);
+    return normalizeSupportTicket(raw);
+  },
 
-  setTicketPriority: (id: string, priority: TicketPriority) =>
-    unwrap<SupportTicket>(api.put(`/admin/reports/tickets/${id}/priority`, { priority })),
+  setTicketPriority: async (id: string, priority: TicketPriority): Promise<SupportTicket> => {
+    const res = await unwrap<{ ticket?: Record<string, unknown> } | Record<string, unknown>>(
+      api.patch(`/admin/tickets/${id}/priority`, { priority }),
+    );
+    const raw =
+      res && typeof res === 'object' && 'ticket' in res
+        ? ((res.ticket ?? {}) as Record<string, unknown>)
+        : (res as Record<string, unknown>);
+    return normalizeSupportTicket(raw);
+  },
 };
 
 export default reportService;

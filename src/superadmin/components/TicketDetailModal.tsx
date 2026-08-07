@@ -12,7 +12,13 @@ import type {
   TicketStatus,
 } from '../types';
 
-const STATUS_OPTIONS: TicketStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
+const STATUS_OPTIONS: TicketStatus[] = [
+  'open',
+  'in_progress',
+  'pending_user',
+  'resolved',
+  'closed',
+];
 const PRIORITY_OPTIONS: TicketPriority[] = ['low', 'medium', 'high', 'urgent'];
 
 interface Props {
@@ -41,6 +47,12 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
       .then((d) => {
         if (!cancelled) setDetail(d);
       })
+      .catch((e) => {
+        if (!cancelled) {
+          toast.error((e as { message?: string }).message ?? 'Failed to load ticket');
+          onClose();
+        }
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -54,10 +66,17 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
     setBusy(true);
     try {
       const updated = await reportService.setTicketStatus(detail.id, next);
-      const merged = { ...detail, ...updated, status: next };
+      const merged: SupportTicketDetail = {
+        ...detail,
+        status: updated.status || next,
+        updatedAt: updated.updatedAt || new Date().toISOString(),
+        resolvedAt: updated.resolvedAt ?? (next === 'resolved' || next === 'closed'
+          ? new Date().toISOString()
+          : detail.resolvedAt),
+      };
       setDetail(merged);
       onUpdated?.(merged);
-      toast.success(`Status set to ${next.replace('_', ' ')}`);
+      toast.success(`Status set to ${next.replace(/_/g, ' ')}`);
     } catch (e) {
       toast.error((e as { message?: string }).message ?? 'Failed to update status');
     } finally {
@@ -70,7 +89,11 @@ export default function TicketDetailModal({ ticket, onClose, onUpdated }: Props)
     setBusy(true);
     try {
       const updated = await reportService.setTicketPriority(detail.id, next);
-      const merged = { ...detail, ...updated, priority: next };
+      const merged: SupportTicketDetail = {
+        ...detail,
+        priority: updated.priority || next,
+        updatedAt: updated.updatedAt || new Date().toISOString(),
+      };
       setDetail(merged);
       onUpdated?.(merged);
       toast.success(`Priority set to ${next}`);

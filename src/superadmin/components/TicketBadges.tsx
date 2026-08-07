@@ -10,6 +10,8 @@ const PRIORITY_STYLES: Record<TicketPriority, string> = {
 const STATUS_STYLES: Record<TicketStatus, string> = {
   open: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/30',
   in_progress: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30',
+  pending_user:
+    'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:border-violet-500/30',
   resolved: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30',
   closed: 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-700/40 dark:text-slate-300 dark:border-slate-700',
 };
@@ -17,6 +19,7 @@ const STATUS_STYLES: Record<TicketStatus, string> = {
 const STATUS_LABELS: Record<TicketStatus, string> = {
   open: 'Open',
   in_progress: 'In progress',
+  pending_user: 'Pending user',
   resolved: 'Resolved',
   closed: 'Closed',
 };
@@ -55,10 +58,13 @@ export function StatusBadge({ status }: { status: TicketStatus }) {
   return <Pill className={STATUS_STYLES[status]}>{STATUS_LABELS[status]}</Pill>;
 }
 
-export function CategoryBadge({ category }: { category: TicketCategory }) {
+export function CategoryBadge({ category }: { category: TicketCategory | string }) {
+  const label =
+    CATEGORY_LABELS[category as TicketCategory] ??
+    String(category || 'other').replace(/_/g, ' ');
   return (
     <Pill className="bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
-      {CATEGORY_LABELS[category]}
+      <span className="capitalize">{label}</span>
     </Pill>
   );
 }
